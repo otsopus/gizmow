@@ -271,6 +271,20 @@ Apply account-page indexing restrictions and basic page metadata. Use Supabase a
 
 ## 13. Implementation milestones
 
+### Backend delivery sequence
+
+Implement one feature at a time and ask the owner before starting each subsequent feature.
+
+1. **Supabase connection** — configured in Vite. Settings → Check connection makes a read-only Storage request using the publishable key. For another build environment, supply both variables listed in `.env.example`.
+2. **Private Google sign-in** — configure Supabase Auth, restrict access to the approved Google account, and connect sign-in and sign-out to the app.
+3. **Library persistence** — add owner-scoped tables and row-level security for folders, decks, and cards. Connect library reads and edits and provide a path for existing browser data.
+4. **Gemini card generation** — validate selected text, call Gemini from an authenticated Edge Function, and commit each validated batch once. Follow the [Gemini setup guide](docs/gemini-setup.md).
+5. **Wrong-choice suggestions** — generate three editable distractors on request.
+6. **Study progress sync** — save review events and difficult flags, refresh across devices, and replay offline changes safely.
+7. **Quiz history sync** — persist completed attempts and immutable answer snapshots, including submissions queued offline.
+8. **Cloud backup and restore** — export a consistent snapshot and import validated copies atomically.
+9. **Account deletion** — confirm recent authentication and remove owned server data and local state.
+
 | Order | Deliverable | Exit condition |
 | --- | --- | --- |
 | 1 | Device compatibility slice | Actual iPad and Android can log in, preview/extract a lecture PDF, and save/read a database record |

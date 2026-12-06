@@ -10,8 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource-variable/outfit": "^5.0.0",
     "@fontsource-variable/caveat": "^5.0.0",
+    "@fontsource-variable/outfit": "^5.0.0",
+    "@supabase/supabase-js": "^2.120.0",
     "react": "~19.3.0",
     "react-dom": "~19.3.0"
   },
