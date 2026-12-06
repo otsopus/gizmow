@@ -16,7 +16,7 @@
 }
 :root[data-theme="dark"] { --purple: #382770; --page: #211b32; --text: #faf5ff; --muted: #d2c9de; --line: #554862; }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; scrollbar-gutter: stable; }
 body { margin: 0; color: var(--text); background: var(--page); }
 a { color: inherit; text-decoration: none; }
 button, summary { cursor: pointer; }
