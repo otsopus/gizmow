@@ -276,7 +276,7 @@ Apply account-page indexing restrictions and basic page metadata. Use Supabase a
 Implement one feature at a time and ask the owner before starting each subsequent feature.
 
 1. **Supabase connection** — configured in Vite. Settings → Check connection makes a read-only Storage request using the publishable key. For another build environment, supply both variables listed in `.env.example`.
-2. **Private Google sign-in** — configure Supabase Auth, restrict access to the approved Google account, and connect sign-in and sign-out to the app.
+2. **Private Google sign-in** — the app and owner-access migration are implemented. Complete the [hosted Google sign-in setup](docs/google-sign-in.md) and verify the owner login.
 3. **Library persistence** — add owner-scoped tables and row-level security for folders, decks, and cards. Connect library reads and edits and provide a path for existing browser data.
 4. **Gemini card generation** — validate selected text, call Gemini from an authenticated Edge Function, and commit each validated batch once. Follow the [Gemini setup guide](docs/gemini-setup.md).
 5. **Wrong-choice suggestions** — generate three editable distractors on request.

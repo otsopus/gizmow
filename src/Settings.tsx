@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { exportBackup, importBackup } from './backup'
-import { navigate } from './navigation'
 import { useWorkspace } from './workspaceState'
 import { supabase } from './utils/supabase'
 
@@ -10,6 +9,7 @@ export type ThemeProps = { theme: Theme, changeTheme: (theme: Theme) => void }
 export function Settings({ theme, changeTheme }: ThemeProps) {
   const { data, save } = useWorkspace()
   const [message, setMessage] = useState('')
+  const [accountError, setAccountError] = useState('')
   const [importing, setImporting] = useState(false)
   const [checking, setChecking] = useState(false)
   const [connection, setConnection] = useState('')
@@ -42,7 +42,6 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
       if (file.size > 20 * 1024 * 1024) throw new Error('Choose a backup smaller than 20 MiB.')
       const copy = importBackup(await file.text())
       if (save(s => {
-        if (!s.signedIn) throw new Error('Sign in to import your backup.')
         s.folders.push(...copy.folders); s.decks.push(...copy.decks); s.attempts.push(...copy.attempts)
       })) setMessage(`Imported ${copy.folders.length} folders, ${copy.decks.length} decks, and ${copy.attempts.length} completed quizzes as copies.`)
     } catch (e) { setMessage((e as Error).message) }
@@ -57,10 +56,16 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
         <label>Import JSON backup<input type="file" accept=".json,application/json" disabled={importing} onChange={e => {
           const file = e.target.files?.[0]; e.target.value = ''; void restore(file)
         }}/></label><p role="status">{importing ? 'Reading backup…' : message}</p></section>
-      <section className="panel stack"><h2>Demo account</h2><p>Your library and active quizzes are saved in this browser. Sign in again here to continue.</p>
-        <div className="actions"><button className="secondary" onClick={() => { if (save(s => { s.signedIn = false })) navigate('/login', true) }}>Sign out</button>
-          <button className="danger" onClick={() => {
-            if (confirm('Delete this demo account and all folders, decks, progress, and quiz history in this browser?') &&
-              save(s => Object.assign(s, { signedIn: false, folders: [], decks: [], quizzes: [], attempts: [] }))) navigate('/login', true)
-          }}>Delete demo account</button></div></section></div></>
+      <section className="panel stack"><h2>Account</h2><p>Your library is saved in this browser.</p>
+        <div><button className="secondary" onClick={async () => {
+          try {
+            const { error } = await supabase!.auth.signOut({ scope: 'local' })
+            if (error) throw error
+          } catch { setAccountError('Sign-out failed. Check your connection and try again.') }
+        }}>Sign out of this device</button></div>
+        {accountError && <p role="alert">{accountError}</p>}
+        <div><button className="danger" onClick={() => {
+          if (confirm('Clear all folders, decks, progress, and quiz history from this browser?'))
+            save(s => Object.assign(s, { folders: [], decks: [], quizzes: [], attempts: [] }))
+        }}>Clear local library</button></div></section></div></>
 }

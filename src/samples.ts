@@ -50,5 +50,5 @@ export function seed(): Workspace {
     return { ...deck, filename: l.title + '.pdf', pages, cards: pages.flatMap(n => sampleCards(l, n)),
       generation: { sample: l.id, completed: pages.length } }
   })
-  return { folders, decks, attempts: [], quizzes: [], signedIn: true }
+  return { folders, decks, attempts: [], quizzes: [] }
 }

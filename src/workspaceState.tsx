@@ -24,8 +24,8 @@ function read(): Workspace {
     return data
   }
   const data = JSON.parse(raw)
-  if (!Array.isArray(data.quizzes) || typeof data.signedIn !== 'boolean') throw new Error('Invalid workspace')
-  return { ...decodeLibrary(data), quizzes: data.quizzes.map(decodeQuiz), signedIn: data.signedIn }
+  if (!Array.isArray(data.quizzes)) throw new Error('Invalid workspace')
+  return { ...decodeLibrary(data), quizzes: data.quizzes.map(decodeQuiz) }
 }
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Workspace | null>(() => { try { return read() } catch { return null } })

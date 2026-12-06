@@ -24,7 +24,7 @@ export type Quiz = {
 }
 export type Attempt = Quiz & { completed: string }
 export type Library = { folders: Folder[], decks: Deck[], attempts: Attempt[] }
-export type Workspace = Library & { quizzes: Quiz[], signedIn: boolean }
+export type Workspace = Library & { quizzes: Quiz[] }
 
 export function uid() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('')
