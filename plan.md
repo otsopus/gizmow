@@ -279,7 +279,7 @@ Implement one feature at a time and ask the owner before starting each subsequen
 2. **Private Google sign-in** — the app and owner-access migration are implemented. Complete the [hosted Google sign-in setup](docs/google-sign-in.md) and verify the owner login.
 3. **Library persistence** — implemented owner-scoped folder, deck, and card storage, transactional saves, cross-device refresh, and import of previous browser libraries. Apply the migration and verify both devices using the [library setup guide](docs/library-setup.md).
 4. **Gemini card generation** — implemented PDF page preview and extraction, owner-authenticated generation, source validation, and transactional batch saves with pause and retry. Deploy and verify using the [Gemini setup guide](docs/gemini-setup.md).
-5. **Wrong-choice suggestions** — generate three editable distractors on request.
+5. **Wrong-choice suggestions** — implemented owner-authenticated Gemini suggestions in the card editor. The owner previews three candidates, applies them to the draft, and saves explicitly.
 6. **Study progress sync** — save review events and difficult flags, refresh across devices, and replay offline changes safely.
 7. **Quiz history sync** — persist completed attempts and immutable answer snapshots, including submissions queued offline.
 8. **Cloud backup and restore** — export a consistent snapshot and import validated copies atomically.

@@ -47,3 +47,12 @@ After deployment, verify the full path with the owner account. The function shou
 4. Try a request without an owner session, or against a deck the caller does not own. The function should reject it before any Gemini request or card write. Check that no card was added.
 
 If the test fails, use the first failing boundary to narrow it down. A Supabase authorization failure points to the session or owner check. A missing-secret failure points to the hosted secrets or local `.env.local`, depending on where the function ran. If Gemini rejects the key, confirm that the deployed secret belongs to the Google project checked in step 2. For a model-access error, recheck the exact ID and that project's availability. For a quota error, inspect AI Studio's current limits and retry timing before sending another batch. [Gemini troubleshooting](https://ai.google.dev/gemini-api/docs/troubleshooting)
+## Activate wrong-choice suggestions
+
+The card editor uses the `suggest-distractors` Edge Function. It shares the Gemini key, model, allowed origins, and owner check configured above. From the repository root, deploy the function to the same project and run or publish the updated frontend.
+
+```powershell
+npx supabase functions deploy suggest-distractors --project-ref yiecnflyprgqdarjutew --no-verify-jwt
+```
+
+Open a deck, edit a card, and choose **Suggest choices with Gemini**. Each request uses Gemini quota and sends the current prompt and correct answer. Review the three candidates, select **Use these three choices**, edit any wording, and choose **Save card**. To check that drafts are kept separate from saved cards, apply suggestions and choose **Cancel**, then reopen the card and verify its original choices.
