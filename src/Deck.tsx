@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { eligible, newCard, reviewed, validChoices, type Card, type Deck } from './model'
-import { lectures } from './samples'
+import { supabase } from './utils/supabase'
 import { navigate } from './navigation'
 import { SampleGeneration } from './Upload'
 import { GeminiGeneration } from './PdfImport'
@@ -13,6 +13,9 @@ function CardEditor({ deck, initial, adding, close }: { deck: Deck, initial: Car
   const [wrong, setWrong] = useState([...initial.wrong])
   const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState('')
+  const [suggesting, setSuggesting] = useState(false)
+  const [candidates, setCandidates] = useState<string[]>([])
+  const version = useRef(0)
   const review = !adding && (initial.needsReview || prompt.trim() !== initial.prompt || answer.trim() !== initial.answer)
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -27,22 +30,40 @@ function CardEditor({ deck, initial, adding, close }: { deck: Deck, initial: Car
       if (adding) d.cards.push(card)
     })) close()
   }
-  function suggest() {
-    const pool = [...deck.cards.map(c => c.answer), ...lectures.flatMap(l => l.pages.flatMap(p => p.terms.map(t => t[0])))]
-    const seen = new Set([answer.trim().toLowerCase()])
-    const options = pool.filter(word => {
-      const key = word.trim().toLowerCase()
-      if (!key || seen.has(key)) return false
-      seen.add(key); return true
-    })
-    setWrong(options.slice(0, 3)); setConfirmed(false)
+  async function suggest() {
+    const requested = ++version.current
+    setSuggesting(true)
+    setCandidates([])
+    setError('')
+    try {
+      const { data, error } = await supabase!.functions.invoke('suggest-distractors', { body: { prompt, answer } })
+      if (error) {
+        const detail = error.context instanceof Response ? await error.context.json().catch(() => null) : null
+        throw Error(detail?.error || 'Could not get suggestions. Check the function deployment and your connection.')
+      }
+      if (!Array.isArray(data?.choices) || !data.choices.every((v: unknown) => typeof v === 'string') ||
+        !validChoices(answer, data.choices)) throw Error('Gemini returned invalid choices. Please retry.')
+      if (version.current === requested) setCandidates(data.choices)
+    } catch (e) {
+      if (version.current === requested) setError(e instanceof Error ? e.message : 'Could not get suggestions.')
+    } finally { setSuggesting(false) }
   }
-  return <form className="panel stack editor" onSubmit={submit}><h2>{adding ? 'Add flashcard' : 'Edit flashcard'}</h2>
+  return <form className="panel stack editor" onSubmit={submit} onChangeCapture={() => {
+    version.current++
+    setCandidates([])
+  }}><h2>{adding ? 'Add flashcard' : 'Edit flashcard'}</h2>
     <label>Prompt<textarea autoFocus required value={prompt} onChange={e => { setPrompt(e.target.value); setConfirmed(false) }}/></label>
     <label>Correct answer<input required value={answer} onChange={e => { setAnswer(e.target.value); setConfirmed(false) }}/></label>
     <fieldset className="stack"><legend>Wrong choices</legend><p className="muted">Add three distinct choices to use this card in quizzes.</p>
       {wrong.map((word, i) => <label key={i}>Choice {i + 1}<input value={word} onChange={e => { setWrong(wrong.map((v, j) => j === i ? e.target.value : v)); setConfirmed(false) }}/></label>)}
-      <div><button className="secondary" type="button" disabled={!answer.trim() || !prompt.trim()} onClick={suggest}>Suggest sample choices</button></div>
+      <div><button className="secondary" type="button" disabled={suggesting || !answer.trim() || !prompt.trim()} onClick={suggest}>
+        {suggesting ? 'Getting suggestions…' : 'Suggest choices with Gemini'}
+      </button></div>
+      {candidates.length > 0 && <section aria-label="Suggested wrong choices"><ul>{candidates.map(choice => <li key={choice}>{choice}</li>)}</ul>
+        <button type="button" className="secondary" onClick={() => {
+          setWrong(candidates); setConfirmed(false); setCandidates([])
+        }}>Use these three choices</button>
+      </section>}
     </fieldset>
     {review && <label className="check"><input type="checkbox" checked={confirmed} disabled={!validChoices(answer, wrong)} onChange={e => setConfirmed(e.target.checked)}/>I reviewed the choices for this wording</label>}
     {error && <p role="alert">{error}</p>}
