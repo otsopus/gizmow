@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/outfit'
 import '@fontsource-variable/caveat'
 import { BrandMark, CardStack, Spark, Sprout, StarPal } from './Artwork'
+import { Workspace } from './Workspace'
+import { useLocation } from './navigation'
+import type { Theme } from './Settings'
 import './styles.css'
 
 type IconName = 'cards' | 'book' | 'file' | 'flip' | 'next' | 'previous' | 'sun' | 'moon' | 'pen' | 'layers' | 'menu' | 'close'
@@ -80,12 +83,13 @@ const steps = [
   { icon: 'cards', title: 'Put recall to work', copy: 'Flip through your deck, revisit difficult cards, or practice with a multiple-choice quiz.' },
 ] as const
 const faqs = [
-  ['Can I try it with my own PDF?', 'This landing page uses a three-card biology sample. The planned upload flow will let you choose pages from a selectable-text lecture PDF.'],
+  ['Can I try it with my own PDF?', 'Open the library and choose Import lecture. You can try page selection and deck generation using sample text and cards, or choose a PDF to use its filename in the demo.'],
   ['Is this a shared study library?', 'Recall Club is designed for one private account with a personal library of courses and lecture decks.'],
   ['Can I use the demo on my phone or iPad?', 'Yes. Tap a card to reveal its answer, then use the previous and next controls to explore the sample deck.'],
 ]
 
 function App() {
+  const path = useLocation()
   const [menu, setMenu] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const [theme, setTheme] = useState<'dark' | 'light' | null>(() => {
@@ -101,11 +105,16 @@ function App() {
     return () => query.removeEventListener('change', changed)
   }, [])
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light' }, [dark])
-  function toggleTheme() {
-    const next = dark ? 'light' : 'dark'
-    setTheme(next)
+  function changeTheme(next: Theme) {
+    setTheme(next === 'system' ? null : next)
     try { localStorage.setItem('recall-theme', next) } catch { /* Theme still applies for this visit. */ }
   }
+  function toggleTheme() { changeTheme(dark ? 'light' : 'dark') }
+  useEffect(() => {
+    setMenu(false)
+    if (path.split('?')[0] === '/') document.title = 'Recall Club · Your personal study space'
+  }, [path])
+  if (path.split('?')[0] !== '/') return <Workspace path={path} theme={theme ?? 'system'} changeTheme={changeTheme}/>
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
     <div className="purple-world" id="top">
@@ -113,7 +122,7 @@ function App() {
         <a className="brand" href="#top" aria-label="Recall Club home"><BrandMark/>Recall Club<span>.</span></a>
         <nav aria-label="Main navigation" className="desktop-nav">{navLinks.map(([label, href]) => <a key={href} href={href}>{label}</a>)}</nav>
         <div className="header-actions"><button className="icon-button" onClick={toggleTheme} aria-label={'Switch to ' + (dark ? 'light' : 'dark') + ' theme'}><Icon name={dark ? 'sun' : 'moon'} size={19}/></button>
-          <a className="button nav-cta" href="#study-demo">Try a deck</a>
+          <a className="button nav-cta" href="/library">Open library</a>
           <button ref={menuButton} className="icon-button menu-toggle" aria-expanded={menu} aria-controls="mobile-nav" aria-label={menu ? 'Close navigation' : 'Open navigation'} onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'}/></button>
         </div>
         {menu && <nav id="mobile-nav" className="mobile-nav" aria-label="Mobile navigation" onKeyDown={e => { if (e.key === 'Escape') { setMenu(false); menuButton.current?.focus() } }}>{navLinks.map(([label, href]) => <a key={href} href={href} onClick={() => setMenu(false)}>{label}</a>)}</nav>}
@@ -136,7 +145,7 @@ function App() {
     </div>
     <section id="how-it-works" className="steps-section content-wrap">
       <h2>From lecture to <em>long-term memory.</em></h2>
-      <p className="section-intro">How your personal study space will work.</p>
+      <p className="section-intro">How your personal study space works.</p>
       <div className="step-grid">{steps.map(step => <article className="step" key={step.title}><Icon name={step.icon} size={32}/><h3>{step.title}</h3><p>{step.copy}</p></article>)}</div>
     </section>
     <section id="faq" className="faq content-wrap"><h2>A few <em>questions.</em></h2><div>{faqs.map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div></section>
