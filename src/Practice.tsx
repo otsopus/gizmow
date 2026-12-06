@@ -103,7 +103,8 @@ function ActiveQuiz({ quiz }: { quiz: Quiz }) {
   }
   return <section className="panel stack"><p className="eyeline">{modeName(quiz.mode)} · Question {quiz.index + 1} of {quiz.questions.length}</p><h2>{question.prompt}</h2>
     <div className="stack choices">{question.choices.map(choice => <button className="secondary" aria-pressed={current === choice} disabled={locked}
-      key={choice} onClick={() => feedback ? setPick(choice) : update(q => { q.questions[quiz.index].selected = choice })}>{choice}{locked && question.answer === choice ? ' ✓' : ''}</button>)}</div>
+      data-result={locked ? choiceResult(choice, question.answer, question.selected) : undefined}
+      key={choice} onClick={() => feedback ? setPick(choice) : update(q => { q.questions[quiz.index].selected = choice })}>{choice}{locked && (question.answer === choice ? ' ✓' : question.selected === choice ? ' ✕' : '')}</button>)}</div>
     {locked && <p role="status">{question.selected === question.answer ? 'Correct!' : 'Correct answer: ' + question.answer}</p>}
     <div className="actions">{!feedback && <button className="secondary" disabled={!quiz.index} onClick={() => move(quiz.index - 1)}>Previous</button>}
       {feedback && !locked ? <button className="button" disabled={!pick} onClick={() => update(q => { q.questions[quiz.index].selected ??= pick })}>Check answer</button> :
@@ -142,6 +143,11 @@ export function Result({ attempt, deck }: { attempt: Attempt, deck: Deck }) {
     {!!skipped && <p className="notice">{skipped} missed question(s) unavailable for retry because the current cards were deleted or need reviewed choices.</p>}
     <div className="section-row"><h2>Answer review</h2></div><div className="stack">{attempt.questions.map((q, i) =>
       <article className="panel stack" key={i}><small>Question {i + 1} · {q.selected === q.answer ? 'Correct' : q.selected === null ? 'Unanswered' : 'Incorrect'}</small><h3>{q.prompt}</h3>
-        <ul className="review-choices">{q.choices.map(choice => <li key={choice}>{choice}{choice === q.selected && <b> · Your answer</b>}{choice === q.answer && <b> · Correct answer</b>}</li>)}</ul>
+        <ul className="review-choices">{q.choices.map(choice => <li key={choice} data-result={choiceResult(choice, q.answer, q.selected)}>{choice}{choice === q.selected && <b> · Your answer</b>}{choice === q.answer && <b> · Correct answer</b>}</li>)}</ul>
       </article>)}</div></>
+}
+
+function choiceResult(choice: string, answer: string, selected: string | null) {
+  if (choice === answer) return 'correct'
+  if (choice === selected) return 'incorrect'
 }

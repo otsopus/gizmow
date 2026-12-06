@@ -74,6 +74,11 @@
 .choices .secondary { justify-content: flex-start; text-align: left; border-radius: 9px; }
 .choices button:disabled { opacity: 1; }
 .review-choices { list-style: disc; padding-left: 20px; }
+.review-choices li { padding: 4px 8px; border-radius: 5px; }
+.workspace [data-result="correct"] { background: #ceefda; color: #174e32; border-color: #42805a; }
+.workspace [data-result="incorrect"] { background: #f9dbda; color: #782c33; border-color: #ab5a60; }
+[data-theme="dark"] .workspace [data-result="correct"] { background: #214934; color: #d2f5df; border-color: #82bb96; }
+[data-theme="dark"] .workspace [data-result="incorrect"] { background: #593039; color: #ffdee1; border-color: #d7929b; }
 .result-summary .eyeline { color: #4b3e57; }
 .work-main [role=alert] { color: var(--accent); font-weight: 600; }
 @media(max-width: 680px) {
