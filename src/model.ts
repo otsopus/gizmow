@@ -13,7 +13,7 @@ export type Folder = { id: string, name: string }
 export type Deck = {
   id: string, title: string, folder: string | null, filename: string,
   pages: number[], cards: Card[],
-  generation: { sample: string, completed: number } | null
+  generation: { sample: string, completed: number } | { kind: 'gemini', fingerprint: string, total: number, completed: number } | null
 }
 export type Question = {
   cardId: string, prompt: string, answer: string, choices: string[], selected: string | null

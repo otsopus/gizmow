@@ -277,8 +277,8 @@ Implement one feature at a time and ask the owner before starting each subsequen
 
 1. **Supabase connection** — configured in Vite. Settings → Check connection makes a read-only Storage request using the publishable key. For another build environment, supply both variables listed in `.env.example`.
 2. **Private Google sign-in** — the app and owner-access migration are implemented. Complete the [hosted Google sign-in setup](docs/google-sign-in.md) and verify the owner login.
-3. **Library persistence** — add owner-scoped tables and row-level security for folders, decks, and cards. Connect library reads and edits and provide a path for existing browser data.
-4. **Gemini card generation** — validate selected text, call Gemini from an authenticated Edge Function, and commit each validated batch once. Follow the [Gemini setup guide](docs/gemini-setup.md).
+3. **Library persistence** — implemented owner-scoped folder, deck, and card storage, transactional saves, cross-device refresh, and import of previous browser libraries. Apply the migration and verify both devices using the [library setup guide](docs/library-setup.md).
+4. **Gemini card generation** — implemented PDF page preview and extraction, owner-authenticated generation, source validation, and transactional batch saves with pause and retry. Deploy and verify using the [Gemini setup guide](docs/gemini-setup.md).
 5. **Wrong-choice suggestions** — generate three editable distractors on request.
 6. **Study progress sync** — save review events and difficult flags, refresh across devices, and replay offline changes safely.
 7. **Quiz history sync** — persist completed attempts and immutable answer snapshots, including submissions queued offline.

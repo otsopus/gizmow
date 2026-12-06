@@ -9,7 +9,7 @@ function DeckLink({ deck }: { deck: Deck }) {
 const modeName = (mode: Quiz['mode']) => mode === 'exam' ? 'Exam mode' : 'Immediate feedback'
 
 export function Study({ deck }: { deck: Deck }) {
-  const { save } = useWorkspace()
+  const { saveDevice: save } = useWorkspace()
   const [onlyHard, setOnlyHard] = useState(false)
   const [order, setOrder] = useState(deck.cards)
   const [index, setIndex] = useState(0)
@@ -51,7 +51,7 @@ export function Study({ deck }: { deck: Deck }) {
   </section>
 }
 function QuizSetup({ deck }: { deck: Deck }) {
-  const { save } = useWorkspace()
+  const { saveDevice: save } = useWorkspace()
   const [hard, setHard] = useState(false)
   const [mode, setMode] = useState<Quiz['mode']>('feedback')
   const cards = deck.cards.filter(c => eligible(c) && (!hard || c.difficult))
@@ -75,7 +75,7 @@ function QuizSetup({ deck }: { deck: Deck }) {
   </form>
 }
 function ActiveQuiz({ quiz }: { quiz: Quiz }) {
-  const { save } = useWorkspace()
+  const { saveDevice: save } = useWorkspace()
   const question = quiz.questions[quiz.index]
   const [pick, setPick] = useState<string | null>(null)
   const feedback = quiz.mode === 'feedback'
@@ -126,7 +126,7 @@ export function History({ deck }: { deck: Deck }) {
     {!attempts.length && <div className="panel stack"><h2>No completed quizzes yet</h2><div><a className="button" href={'/decks/' + deck.id + '/quiz'}>Take a quiz</a></div></div>}</div></>
 }
 export function Result({ attempt, deck }: { attempt: Attempt, deck: Deck }) {
-  const { save } = useWorkspace()
+  const { saveDevice: save } = useWorkspace()
   const points = score(attempt), total = attempt.questions.length
   const { cards, skipped } = retryCards(deck, attempt)
   function retry() {

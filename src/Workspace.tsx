@@ -5,7 +5,7 @@ import { LibraryScreen } from './Library'
 import { OwnerGate } from './OwnerGate'
 import { History, QuizScreen, Result, Study } from './Practice'
 import { Settings, type ThemeProps } from './Settings'
-import { Upload } from './Upload'
+import { Upload } from './PdfImport'
 import { useWorkspace, WorkspaceProvider } from './workspaceState'
 import './workspace.css'
 
