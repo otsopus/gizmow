@@ -8,7 +8,7 @@ function destination(path: string | null) {
   return path && /^\/(library|upload|settings|decks|attempts)([/?]|$)/.test(path) ? path : '/library'
 }
 
-export function OwnerGate({ path, children }: { path: string, children: ReactNode }) {
+export function OwnerGate({ path, children }: { path: string, children: (ownerId: string) => ReactNode }) {
   const [userId, setUserId] = useState<string | null>()
   const [verified, setVerified] = useState<string | null>(null)
   const [message, setMessage] = useState('')
@@ -87,7 +87,7 @@ export function OwnerGate({ path, children }: { path: string, children: ReactNod
     }
   }
 
-  if (allowed && !login) return children
+  if (allowed && !login) return children(userId!)
   const checking = userId === undefined || (!!userId && !message)
   return <main className="login-page">
     <header className="top-bar"><div className="header-content">

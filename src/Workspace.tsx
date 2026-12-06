@@ -38,5 +38,5 @@ function WorkspaceRoutes({ path, theme, changeTheme }: ThemeProps & { path: stri
     <main id="work-main" className="work-main" tabIndex={-1} key={path.split('?')[0]}>{screen}</main></div>
 }
 export function Workspace(props: ThemeProps & { path: string }) {
-  return <OwnerGate path={props.path}><WorkspaceProvider><WorkspaceRoutes {...props}/></WorkspaceProvider></OwnerGate>
+  return <OwnerGate path={props.path}>{ownerId => <WorkspaceProvider key={ownerId} ownerId={ownerId}><WorkspaceRoutes {...props}/></WorkspaceProvider>}</OwnerGate>
 }

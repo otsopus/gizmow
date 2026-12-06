@@ -1,21 +1,50 @@
-import { createContext, useContext, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { decodeLibrary, decodeQuiz } from './backup'
-import type { Deck, Workspace } from './model'
-import { emptyWorkspace, libraryChanges, mergeSnapshot, workspaceSnapshot, type Snapshot } from './librarySync'
+import { type Deck, uid, type Workspace } from './model'
+import {
+  emptyWorkspace,
+  libraryChanges,
+  mergeSnapshot,
+  type Snapshot,
+  workspaceSnapshot,
+} from './librarySync'
 import { supabase } from './utils/supabase'
+
+import {
+  acknowledge,
+  addEvent,
+  type Entry,
+  listEvents,
+  migrateDeviceProgress,
+  openOutbox,
+  overlayEvents,
+  seedProgress,
+  type StudyEvent,
+} from './studyProgress'
 
 const key = 'recall-workspace-v2'
 type Edit = (draft: Workspace) => void
-const Context = createContext<{ data: Workspace, save: (edit: Edit) => Promise<boolean>, saveDevice: (edit: Edit) => boolean, refresh: () => void } | null>(null)
-export function useWorkspace() { return useContext(Context)! }
+const Context = createContext<
+  {
+    data: Workspace
+    recordStudy: (event: Omit<StudyEvent, 'id'>) => Promise<boolean>
+    flushStudy: () => Promise<void>
+    save: (edit: Edit) => Promise<boolean>
+    saveDevice: (edit: Edit) => boolean
+    refresh: () => void
+  } | null
+>(null)
+export function useWorkspace() {
+  return useContext(Context)!
+}
 export function editDeck(data: Workspace, id: string) {
-  const deck = data.decks.find(d => d.id === id)
+  const deck = data.decks.find((d) => d.id === id)
   if (!deck) throw new Error('This deck has been removed.')
   return deck
 }
 export function useDeckSave(id: string) {
   const { save } = useWorkspace()
-  return (change: (deck: Deck) => void) => save(s => change(editDeck(s, id)))
+  return (change: (deck: Deck) => void) => save((s) => change(editDeck(s, id)))
 }
 export function readDevice(storageKey = key): Workspace {
   const raw = localStorage.getItem(storageKey)
@@ -24,52 +53,146 @@ export function readDevice(storageKey = key): Workspace {
   return { ...decodeLibrary(parsed), quizzes: parsed.quizzes.map(decodeQuiz) }
 }
 
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
+export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; ownerId: string }) {
   const [data, setData] = useState<Workspace | null>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const snapshot = useRef<Snapshot | null>(null)
   const writing = useRef(false)
   const request = useRef(0)
-  const refresh = useCallback(async () => {
-    const token = ++request.current
-    try {
-      const result = await supabase!.rpc('read_library')
-      if (token !== request.current) return
-      if (result.error) throw Error(result.error.message)
-      const next = mergeSnapshot(result.data, readDevice())
-      snapshot.current = result.data
-      setData(next)
-      setError('')
-    } catch (e) {
-      if (token === request.current) setError('Could not load your Supabase library. ' + (e instanceof Error ? e.message : 'Check your connection.'))
+  const db = useRef<IDBDatabase | null>(null)
+  const [storageAttempt, retryStorage] = useState(0)
+  const [pending, setPending] = useState<Entry[]>([])
+  const [notice, setNotice] = useState('')
+  const [syncing, setSyncing] = useState(false)
+  const inFlight = useRef<Promise<void> | null>(null)
+  const again = useRef(false)
+  const refresh = useCallback((): Promise<void> => {
+    const store = db.current
+    if (!store || writing.current) return Promise.resolve()
+    if (inFlight.current) {
+      again.current = true
+      return inFlight.current
     }
-  }, [])
+    const work = async () => {
+      do {
+        again.current = false
+        const token = ++request.current
+        try {
+          const batch = (await listEvents(store)).slice(0, 200)
+          if (store !== db.current) break
+          if (batch.length) {
+            setSyncing(true)
+            const result = await supabase!.rpc('apply_study_events', { account: ownerId, events: batch })
+              .abortSignal(AbortSignal.timeout(20000))
+            if (result.error) throw Error(result.error.message)
+            if (result.data.length) {
+              setNotice('A queued study change targeted a deleted card and could not be applied.')
+            }
+          }
+          const result = await supabase!.rpc('read_library').abortSignal(AbortSignal.timeout(20000))
+          if (result.error) throw Error(result.error.message)
+          if (token !== request.current || store !== db.current || writing.current) break
+          const next = mergeSnapshot(result.data, readDevice())
+          if (batch.length) await acknowledge(store, batch)
+          const remaining = await listEvents(store)
+          if (token !== request.current || store !== db.current || writing.current) break
+          snapshot.current = result.data
+          setData(next)
+          setPending(remaining)
+          setError('')
+          if (remaining.length) again.current = true
+        } catch (e) {
+          if (store === db.current && token === request.current) {
+            setError(
+              'Could not sync the library. Pending study changes stay on this device. ' +
+                (e instanceof Error ? e.message : 'Check your connection.'),
+            )
+          }
+          break
+        }
+      } while (again.current && store === db.current && !writing.current)
+    }
+    inFlight.current = work().finally(() => {
+      inFlight.current = null
+      setSyncing(false)
+    })
+    return inFlight.current
+  }, [ownerId])
   useEffect(() => {
-    const refreshWhenIdle = () => { if (!writing.current) void refresh() }
-    refreshWhenIdle()
-    const changed = (e: StorageEvent) => { if (!e.key || e.key === key) refreshWhenIdle() }
-    const visible = () => { if (!document.hidden) refreshWhenIdle() }
+    let active = true
+    async function start() {
+      const store = await openOutbox(ownerId)
+      if (!active) {
+        store.close()
+        return
+      }
+      db.current = store
+      await migrateDeviceProgress(store, readDevice())
+      if (!active) return
+      setPending(await listEvents(store))
+      await refresh()
+    }
+    void start().catch(() => {
+      if (active) setError('Could not open study storage. Allow browser storage and reload.')
+    })
+    const wake = () => {
+      void refresh()
+    }
+    const changed = (e: StorageEvent) => {
+      if (!e.key || e.key === key) wake()
+    }
+    const visible = () => {
+      if (!document.hidden) wake()
+    }
+    window.addEventListener('online', wake)
     window.addEventListener('storage', changed)
-    window.addEventListener('focus', refreshWhenIdle)
+    window.addEventListener('focus', wake)
     document.addEventListener('visibilitychange', visible)
     return () => {
+      active = false
       ++request.current
+      db.current?.close()
+      db.current = null
+      window.removeEventListener('online', wake)
       window.removeEventListener('storage', changed)
-      window.removeEventListener('focus', refreshWhenIdle)
+      window.removeEventListener('focus', wake)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [refresh])
+  }, [ownerId, refresh, storageAttempt])
+  useEffect(() => {
+    if (!pending.length) return
+    const timer = window.setInterval(() => {
+      if (navigator.onLine) void refresh()
+    }, 15000)
+    return () => clearInterval(timer)
+  }, [pending.length, refresh])
+  async function recordStudy(change: Omit<StudyEvent, 'id'>) {
+    const store = db.current
+    if (!store) return false
+    try {
+      await addEvent(store, { ...change, id: uid() })
+      setPending(await listEvents(store))
+      void refresh()
+      return true
+    } catch {
+      setError('Could not queue your study change. Check browser storage and try again.')
+      return false
+    }
+  }
   function saveDevice(edit: Edit) {
     if (!snapshot.current || writing.current) return false
     try {
-      const next = mergeSnapshot(snapshot.current,readDevice())
+      const next = overlayEvents(mergeSnapshot(snapshot.current, readDevice()), pending)
       edit(next)
-      localStorage.setItem(key,JSON.stringify(next))
+      localStorage.setItem(key, JSON.stringify(next))
       setData(next)
       setError('')
       return true
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not save on this device.'); return false }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save on this device.')
+      return false
+    }
   }
   async function save(edit: Edit) {
     if (!snapshot.current || writing.current) return false
@@ -83,30 +206,113 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const next = structuredClone(before)
       edit(next)
       decodeLibrary(next)
-      const changes = libraryChanges(before,next)
-      const result = await supabase!.rpc('save_library', { expected: snapshot.current.revision, changes })
+      const changes = libraryChanges(before, next)
+      const existing = new Set(before.decks.flatMap((d) => d.cards.map((c) => c.id)))
+      const initialProgress = next.decks.flatMap((d) =>
+        d.cards.filter((c) => !existing.has(c.id)).flatMap(seedProgress)
+      )
+      const result = await supabase!.rpc('save_library_with_progress', {
+        expected: snapshot.current.revision,
+        changes: { ...changes, initialProgress },
+      })
       if (result.error) throw Error(result.error.message)
       committed = true
-      snapshot.current = workspaceSnapshot(next, result.data)
+      const previousCards = new Map(snapshot.current.cards.map((card) => [card.id, card]))
+      const updated = workspaceSnapshot(next, result.data)
+      for (const row of updated.cards) {
+        const prior = previousCards.get(row.id)
+        if (prior && 'first_review' in prior) {
+          Object.assign(row, {
+            first_review: prior.first_review,
+            last_review: prior.last_review,
+            difficult: prior.difficult,
+          })
+        }
+      }
+      snapshot.current = updated
       // Another tab may have recorded a review or finished a quiz during the request.
       const latest = readDevice()
-      const previousAttempts = new Set(before.attempts.map(a => a.id))
-      const previousQuizzes = new Set(before.quizzes.map(q => q.id))
+      const previousAttempts = new Set(before.attempts.map((a) => a.id))
+      const previousQuizzes = new Set(before.quizzes.map((q) => q.id))
       const merged = mergeSnapshot(snapshot.current, {
-        decks: [...next.decks, ...latest.decks], folders: next.folders,
-        attempts: [...latest.attempts, ...next.attempts.filter(a => !previousAttempts.has(a.id) && !latest.attempts.some(other => other.id === a.id))],
-        quizzes: [...latest.quizzes, ...next.quizzes.filter(q => !previousQuizzes.has(q.id) && !latest.quizzes.some(other => other.deckId === q.deckId))],
+        decks: [...next.decks, ...latest.decks],
+        folders: next.folders,
+        attempts: [
+          ...latest.attempts,
+          ...next.attempts.filter((a) =>
+            !previousAttempts.has(a.id) && !latest.attempts.some((other) => other.id === a.id)
+          ),
+        ],
+        quizzes: [
+          ...latest.quizzes,
+          ...next.quizzes.filter((q) =>
+            !previousQuizzes.has(q.id) && !latest.quizzes.some((other) => other.deckId === q.deckId)
+          ),
+        ],
       })
       localStorage.setItem(key, JSON.stringify(merged))
       setData(merged)
       setError('')
       return true
     } catch (e) {
+      writing.current = false
       await refresh()
-      setError((committed ? 'Cloud save succeeded, but device storage failed. ' : 'Could not confirm the cloud save. ') + (e instanceof Error ? e.message : 'Refresh before retrying.'))
+      setError(
+        (committed
+          ? 'Cloud save succeeded, but device storage failed. '
+          : 'Could not confirm the cloud save. ') +
+          (e instanceof Error ? e.message : 'Refresh before retrying.'),
+      )
       return false
-    } finally { writing.current = false; setSaving(false) }
+    } finally {
+      writing.current = false
+      setSaving(false)
+      if (committed) void refresh()
+    }
   }
-  if (!data) return <main className="work-main"><h1>My library</h1>{error ? <><p role="alert">{error}</p><button className="button" onClick={refresh}>Retry</button></> : <p role="status">Loading your library...</p>}</main>
-  return <Context.Provider value={{ data, save, saveDevice, refresh: () => { if (!writing.current) void refresh() } }}>{error && <p role="alert" className="save-error">{error}</p>}{saving && <p role="status">Saving library...</p>}<div inert={saving}>{children}</div></Context.Provider>
+  if (!data) {
+    return (
+      <main className='work-main'>
+        <h1>My library</h1>
+        {error
+          ? (
+            <>
+              <p role='alert'>{error}</p>
+              <button
+                className='button'
+                onClick={() => retryStorage((n) => n + 1)}
+              >
+                Retry
+              </button>
+            </>
+          )
+          : <p role='status'>Loading your library...</p>}
+      </main>
+    )
+  }
+  return (
+    <Context.Provider
+      value={{
+        data: overlayEvents(data, pending),
+        recordStudy,
+        flushStudy: refresh,
+        save,
+        saveDevice,
+        refresh: () => {
+          if (!writing.current) void refresh()
+        },
+      }}
+    >
+      {error && <p role='alert' className='save-error'>{error}</p>}
+      {notice && <p role='status'>{notice}</p>}
+      {pending.length > 0 && (
+        <p role='status'>
+          {pending.length} study change(s) {syncing ? 'syncing' : 'pending sync'}{' '}
+          <button type='button' onClick={refresh}>Retry sync</button>
+        </p>
+      )}
+      {saving && <p role='status'>Saving library...</p>}
+      <div inert={saving}>{children}</div>
+    </Context.Provider>
+  )
 }

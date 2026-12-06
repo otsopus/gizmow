@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { beginQuiz, displayTime, eligible, retryCards, score, shuffled, type Attempt, type Card, type Deck, type Quiz } from './model'
+import { useRef, useState } from 'react'
+import { beginQuiz, displayTime, eligible, retryCards, score, shuffled, type Attempt, type Deck, type Quiz } from './model'
 import { navigate } from './navigation'
 import { editDeck, useWorkspace } from './workspaceState'
 
@@ -9,7 +9,8 @@ function DeckLink({ deck }: { deck: Deck }) {
 const modeName = (mode: Quiz['mode']) => mode === 'exam' ? 'Exam mode' : 'Immediate feedback'
 
 export function Study({ deck }: { deck: Deck }) {
-  const { saveDevice: save } = useWorkspace()
+  const { recordStudy } = useWorkspace()
+  const recording = useRef(false)
   const [onlyHard, setOnlyHard] = useState(false)
   const [order, setOrder] = useState(deck.cards)
   const [index, setIndex] = useState(0)
@@ -19,24 +20,28 @@ export function Study({ deck }: { deck: Deck }) {
   const card = order[index]
   const live = deck.cards.find(c => c.id === card?.id)
   function start(hard: boolean, shuffle: boolean) {
+    if (recording.current) return
     const cards = deck.cards.filter(c => !hard || c.difficult)
     setOnlyHard(hard); setOrder(shuffle ? shuffled(cards) : cards); setIndex(0); setRevealed(false); setFinished(false); setSeen([])
   }
-  function changeCard(update: (c: Card) => void) {
-    return save(s => {
-      const current = editDeck(s, deck.id).cards.find(c => c.id === card.id)
-      if (!current) throw new Error('This card was removed. Move to another card to continue.')
-      update(current)
-    })
+  async function changeCard(flag?: boolean) {
+    if (recording.current || !live) return false
+    recording.current = true
+    try {
+      const now = new Date().toISOString()
+      return await recordStudy(flag === undefined
+        ? {card: live.id, kind: 'review', first: now, last: now}
+        : {card: live.id, kind: 'flag', difficult: flag})
+    } finally { recording.current = false }
   }
-  function flip() {
+  async function flip() {
     if (!revealed && live) {
-      if (!changeCard(c => { const now = new Date().toISOString(); c.firstReview ??= now; c.lastReview = now })) return
+      if (!await changeCard()) return
       setSeen(ids => ids.includes(card.id) ? ids : [...ids, card.id])
     }
     setRevealed(!revealed)
   }
-  function move(i: number) { setIndex(i); setRevealed(false) }
+  function move(i: number) { if (recording.current) return; setIndex(i); setRevealed(false) }
   return <section className="practice"><DeckLink deck={deck}/><h1>Study cards<span>.</span></h1>
     <div className="actions practice-options"><label>Study set<select value={onlyHard ? 'hard' : 'all'} onChange={e => start(e.target.value === 'hard', false)}><option value="all">All cards</option><option value="hard">Difficult cards</option></select></label>
       <button className="secondary" onClick={() => start(onlyHard, true)}>Shuffle &amp; restart</button></div>
@@ -45,7 +50,7 @@ export function Study({ deck }: { deck: Deck }) {
       <><button className={'flashcard study-card' + (revealed ? ' answer' : '')} onClick={flip}>
         <span className="card-inner"><span className="card-top"><span className="card-type">{revealed ? 'ANSWER' : 'QUESTION'}</span><span>{index + 1} / {order.length}</span></span>
         <strong className="card-text">{revealed ? card.answer : card.prompt}</strong><span className="flip-hint">{revealed ? 'Show question' : 'Reveal answer'}</span></span></button>
-        <div className="section-row"><button className="secondary" disabled={!live} aria-pressed={live?.difficult ?? false} onClick={() => changeCard(c => { c.difficult = !c.difficult })}>{live?.difficult ? '★ Difficult' : '☆ Mark difficult'}</button>
+        <div className="section-row"><button className="secondary" disabled={!live} aria-pressed={live?.difficult ?? false} onClick={() => changeCard(!live?.difficult)}>{live?.difficult ? '★ Difficult' : '☆ Mark difficult'}</button>
           <div className="actions"><button className="secondary" disabled={!index} onClick={() => move(index - 1)}>Previous</button><button className="button" onClick={() => index + 1 === order.length ? setFinished(true) : move(index + 1)}>{index + 1 === order.length ? 'Finish study' : 'Next'}</button></div></div>
         <p className="muted">{seen.length} revealed this session{card.pages.length ? ' · Source p. ' + card.pages.join(', ') : ''}</p></>}
   </section>
