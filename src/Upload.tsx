@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { parsePages, type Deck } from './model'
 import { lectures, makeDeck, sampleCards } from './samples'
 import { navigate } from './navigation'
 import { useDeckSave, useWorkspace } from './workspaceState'
 
-export function Upload() {
+export function SampleUpload() {
   const { data, save } = useWorkspace()
   const [sample, setSample] = useState(lectures[0])
   const [filename, setFilename] = useState(sample.title + '.pdf')
@@ -16,12 +16,12 @@ export function Upload() {
   let pages: number[] = [], rangeError = ''
   try { pages = parsePages(range, sample.pages.length) } catch (e) { rangeError = (e as Error).message }
   const usable = pages.filter(n => sample.pages[n - 1].terms.length)
-  function create(e: React.FormEvent) {
+  async function create(e: React.FormEvent) {
     e.preventDefault()
     if (!title.trim() || !usable.length || fileError) return
     const deck = makeDeck(title.trim(), folder || null)
     Object.assign(deck, { filename, pages, generation: { sample: sample.id, completed: 0 } })
-    if (save(s => { if (!s.folders.some(f => f.id === deck.folder)) deck.folder = null; s.decks.push(deck) })) navigate('/decks/' + deck.id + '?generate=1')
+    if (await save(s => { if (!s.folders.some(f => f.id === deck.folder)) deck.folder = null; s.decks.push(deck) })) navigate('/decks/' + deck.id + '?generate=1')
   }
   const page = sample.pages[preview - 1]
   return <><a className="back" href="/library">← Library</a><h1>Import a lecture<span>.</span></h1>
@@ -53,22 +53,27 @@ export function Upload() {
     </section></form></>
 }
 
-export function Generation({ deck }: { deck: Deck }) {
+export function SampleGeneration({ deck }: { deck: Deck }) {
+  const pending = useRef(false)
   const [running, setRunning] = useState(new URLSearchParams(location.search).has('generate'))
   const save = useDeckSave(deck.id)
-  const run = deck.generation
+  const run = deck.generation && 'sample' in deck.generation ? deck.generation : null
   const done = run?.completed ?? 0
   const partial = !!run && done < deck.pages.length
   useEffect(() => {
     if (!running || !partial || !run) return
     history.replaceState(null, '', location.pathname)
-    const timer = setTimeout(() => {
-      const ok = save(current => {
-        if (!current.generation || current.generation.completed !== done) return
-        const sample = lectures.find(l => l.id === current.generation!.sample)!
+    const timer = setTimeout(async () => {
+      if (pending.current) return
+      pending.current = true
+      const ok = await save(current => {
+        if (!current.generation || !('sample' in current.generation) || current.generation.completed !== done) return
+        const sampleId = current.generation.sample
+        const sample = lectures.find(l => l.id === sampleId)!
         current.cards.push(...sampleCards(sample, current.pages[done]))
         current.generation.completed++
       })
+      pending.current = false
       if (!ok) setRunning(false)
     }, 450)
     return () => clearTimeout(timer)

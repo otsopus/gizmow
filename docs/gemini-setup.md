@@ -1,6 +1,6 @@
 # Set up Gemini for Recall Club
 
-Gemini will run inside the Supabase `generate-cards` Edge Function. The browser will send selected, page-tagged text to that function using the owner's Supabase session. These steps prepare the provider configuration for that feature.
+Gemini runs inside the Supabase `generate-cards` Edge Function. The browser extracts the PDF locally and sends selected text with its physical page number using the owner's Supabase session.
 
 ## 1. Create the Google key
 
@@ -25,14 +25,21 @@ Open the [Supabase dashboard](https://supabase.com/dashboard), select project `y
 | --- | --- |
 | `GEMINI_API_KEY` | The key copied from Google AI Studio |
 | `GEMINI_MODEL` | The model ID verified in step 2 |
+| `ALLOWED_ORIGINS` | Comma-separated app origins, for example `http://localhost:5173,https://your-app.pages.dev`. Substitute your deployed origin and omit trailing slashes. |
 
 Check the secret names carefully: they are case-sensitive, and the values should contain no surrounding quotes or extra spaces in the dashboard. Do not paste the key into source code, browser storage, a `VITE_` variable, or a committed `.env` file. Vite embeds `VITE_` variables in the public browser bundle. The hosted function reads these Supabase secrets at runtime; save updated secrets before testing the deployed function.
 
-For local function development, create the git-ignored `supabase/functions/.env.local` with `GEMINI_API_KEY=<your key>` and `GEMINI_MODEL=gemini-3.5-flash-lite` on separate lines. Replace the example model value if step 2 established a different ID. Once `generate-cards` exists, run `npx supabase functions serve generate-cards --env-file supabase/functions/.env.local` from the repository root. Local environment values and hosted Supabase secrets are separate: setting one does not configure the other. Never paste the contents of the local file into a bug report or terminal transcript. [Local and hosted secrets](https://supabase.com/docs/guides/functions/secrets)
+For local function development, create the git-ignored `supabase/functions/.env.local` with `GEMINI_API_KEY=<your key>` and `GEMINI_MODEL=gemini-3.5-flash-lite` on separate lines. Replace the example model value if step 2 established a different ID. Run `npx supabase functions serve generate-cards --no-verify-jwt --env-file supabase/functions/.env.local` from the repository root. Local environment values and hosted Supabase secrets are separate: setting one does not configure the other. Never paste the contents of the local file into a bug report or terminal transcript. [Local and hosted secrets](https://supabase.com/docs/guides/functions/secrets)
 
-## 4. Verify when generation is implemented
+## 4. Deploy generation
 
-After `generate-cards` is implemented and deployed, verify the full path with the owner account. The function should validate the caller's Supabase session and ownership of the requested deck or run **before** calling Gemini. It should read `GEMINI_API_KEY` and `GEMINI_MODEL` with `Deno.env.get`, fail clearly if either is missing, and send the key only in the server-side Gemini REST request's `x-goog-api-key` header. It should validate the model response before saving cards and avoid logging the key or source lecture text. [Gemini API authentication](https://ai.google.dev/gemini-api/docs/api-key)
+1. In the hosted SQL Editor, apply the [generation migration](../supabase/migrations/20261207000200_generation.sql) after the owner-auth and library migrations. It adds batch leases, retry receipts, and the transaction that saves cards.
+2. From the repository root, sign in to the Supabase CLI with `npx supabase login`. Run `npx supabase functions deploy generate-cards --project-ref yiecnflyprgqdarjutew --no-verify-jwt`. The function forwards the caller's bearer token to the Supabase Data API, which verifies the JWT. The database checks owner identity and deck ownership before the function calls Gemini. [Supabase function authentication](https://supabase.com/docs/guides/functions/auth)
+3. Publish the updated frontend or run it locally with `npm run dev`. Open **Import lecture**, select your PDF and page range, inspect the extracted text, and choose **Generate cards with Gemini**. Leaving the deck stops subsequent requests. To continue after a reload, reselect the same PDF on the deck screen and choose **Resume generation**.
+
+## 5. Verify the hosted integration
+
+After deployment, verify the full path with the owner account. The function should validate the caller's Supabase session and ownership of the requested deck or run **before** calling Gemini. It should read `GEMINI_API_KEY` and `GEMINI_MODEL` with `Deno.env.get`, fail clearly if either is missing, and send the key only in the server-side Gemini REST request's `x-goog-api-key` header. It should validate the model response before saving cards and avoid logging the key or source lecture text. [Gemini API authentication](https://ai.google.dev/gemini-api/docs/api-key)
 
 1. Sign in as the owner and submit a single short page with a definition whose answer you already know. Note the source page number before submitting.
 2. Confirm the generation request succeeds and the saved card contains the expected question, answer, and source page number. Reload the app to confirm the result was persisted, rather than only displayed in memory.

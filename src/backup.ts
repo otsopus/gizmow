@@ -37,8 +37,14 @@ function deck(v: unknown): Deck {
   let generation: Deck['generation'] = null
   if (d.generation !== null) {
     const g = obj(d.generation), sample = lectures.find(l => l.id === g.sample)
-    if (!sample || !refs.length || refs.some(n => n > sample.pages.length)) return fail()
-    generation = { sample: sample.id, completed: integer(g.completed, 0, refs.length) }
+    if (g.kind === 'gemini') {
+      const total = integer(g.total, 1, 100000)
+      if (!refs.length || typeof g.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(g.fingerprint)) return fail()
+      generation = { kind: 'gemini', fingerprint: g.fingerprint, total, completed: integer(g.completed, 0, total) }
+    } else {
+      if (!sample || !refs.length || refs.some(n => n > sample.pages.length)) return fail()
+      generation = { sample: sample.id, completed: integer(g.completed, 0, refs.length) }
+    }
   }
   return { id: str(d.id), title: str(d.title), folder: d.folder === null ? null : str(d.folder),
     filename: str(d.filename, true), pages: refs, cards, generation }

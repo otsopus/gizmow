@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/outfit'
 import '@fontsource-variable/caveat'
 import { BrandMark, CardStack, Spark, Sprout, StarPal } from './Artwork'
-import { Workspace } from './Workspace'
+
 import { useLocation } from './navigation'
 import type { Theme } from './Settings'
 import './styles.css'
+
+const Workspace = lazy(() => import('./Workspace').then(module => ({ default: module.Workspace })))
 
 type IconName = 'cards' | 'book' | 'file' | 'flip' | 'next' | 'previous' | 'sun' | 'moon' | 'pen' | 'layers' | 'menu' | 'close'
 function Icon({ name, size = 20 }: { name: IconName, size?: number }) {
@@ -83,7 +85,7 @@ const steps = [
   { icon: 'cards', title: 'Put recall to work', copy: 'Flip through your deck, revisit difficult cards, or practice with a multiple-choice quiz.' },
 ] as const
 const faqs = [
-  ['Can I try it with my own PDF?', 'Open the library and choose Import lecture. You can try page selection and deck generation using sample text and cards, or choose a PDF to use its filename in the demo.'],
+  ['Can I try it with my own PDF?', 'Open the library and choose Import lecture. Select a text-based PDF, inspect the pages you want to study, and send them to Gemini to generate editable flashcards.'],
   ['Is this a shared study library?', 'Recall Club is designed for one private account with a personal library of courses and lecture decks.'],
   ['Can I use the demo on my phone or iPad?', 'Yes. Tap a card to reveal its answer, then use the previous and next controls to explore the sample deck.'],
 ]
@@ -114,7 +116,7 @@ function App() {
     setMenu(false)
     if (path.split('?')[0] === '/') document.title = 'Recall Club · Your personal study space'
   }, [path])
-  if (path.split('?')[0] !== '/') return <Workspace path={path} theme={theme ?? 'system'} changeTheme={changeTheme}/>
+  if (path.split('?')[0] !== '/') return <Suspense fallback={<p role="status">Opening study desk...</p>}><Workspace path={path} theme={theme ?? 'system'} changeTheme={changeTheme}/></Suspense>
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
     <div className="purple-world" id="top">

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { eligible, newCard, reviewed, validChoices, type Card, type Deck } from './model'
 import { lectures } from './samples'
 import { navigate } from './navigation'
-import { Generation } from './Upload'
+import { SampleGeneration } from './Upload'
+import { GeminiGeneration } from './PdfImport'
 import { editDeck, useDeckSave, useWorkspace } from './workspaceState'
 
 function CardEditor({ deck, initial, adding, close }: { deck: Deck, initial: Card, adding: boolean, close: () => void }) {
@@ -13,13 +14,13 @@ function CardEditor({ deck, initial, adding, close }: { deck: Deck, initial: Car
   const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState('')
   const review = !adding && (initial.needsReview || prompt.trim() !== initial.prompt || answer.trim() !== initial.answer)
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
     const options = wrong.map(s => s.trim())
     const words = [answer, ...options.filter(Boolean)].map(s => s.trim().toLowerCase())
     if (!prompt.trim() || !answer.trim()) { setError('Enter both a prompt and a correct answer.'); return }
     if (new Set(words).size !== words.length) { setError('Each choice must differ from the correct answer and the other choices.'); return }
-    if (save(d => {
+    if (await save(d => {
       const card = adding ? initial : d.cards.find(c => c.id === initial.id)
       if (!card) throw new Error('This card has been removed.')
       Object.assign(card, { prompt: prompt.trim(), answer: answer.trim(), wrong: options, needsReview: review && !confirmed })
@@ -56,9 +57,9 @@ export function DeckScreen({ deck }: { deck: Deck }) {
   const [folder, setFolder] = useState(deck.folder ?? '')
   const path = '/decks/' + deck.id
   const close = () => setEditor(null)
-  function removeDeck() {
+  async function removeDeck() {
     if (!confirm('Delete this deck, its cards, study progress, and quiz history?')) return
-    if (save(s => {
+    if (await save(s => {
       s.decks = s.decks.filter(d => d.id !== deck.id)
       s.attempts = s.attempts.filter(a => a.deckId !== deck.id)
       s.quizzes = s.quizzes.filter(q => q.deckId !== deck.id)
@@ -67,15 +68,15 @@ export function DeckScreen({ deck }: { deck: Deck }) {
   return <><a className="back" href="/library">← Library</a><div className="work-heading"><div>
     <p className="eyeline">{data.folders.find(f => f.id === deck.folder)?.name ?? 'Unfiled'}</p><h1>{deck.title}</h1>
     <p className="muted">{deck.cards.length} cards · {reviewed(deck)} reviewed · {deck.cards.filter(eligible).length} quiz-ready</p>
-    {deck.filename && <p className="muted">{deck.generation ? 'Sample source · ' : ''}{deck.filename} · pp. {deck.pages.join(', ')}</p>}
+    {deck.filename && <p className="muted">{deck.generation && 'sample' in deck.generation ? 'Sample source · ' : ''}{deck.filename} · pp. {deck.pages.join(', ')}</p>}
     </div><button className="secondary" onClick={() => { setTitle(deck.title); setFolder(deck.folder ?? ''); setEditing(!editing) }}>Manage deck</button></div>
-    {editing && <form className="panel stack" onSubmit={e => {
+    {editing && <form className="panel stack" onSubmit={async e => {
       e.preventDefault()
-      if (title.trim() && save(s => { const d = editDeck(s, deck.id); d.title = title.trim(); d.folder = s.folders.some(f => f.id === folder) ? folder : null })) setEditing(false)
+      if (title.trim() && await save(s => { const d = editDeck(s, deck.id); d.title = title.trim(); d.folder = s.folders.some(f => f.id === folder) ? folder : null })) setEditing(false)
     }}><label>Deck title<input required value={title} maxLength={160} onChange={e => setTitle(e.target.value)}/></label>
       <label>Folder<select value={folder} onChange={e => setFolder(e.target.value)}><option value="">Unfiled</option>{data.folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
       <div className="actions"><button className="button">Save changes</button><button type="button" className="secondary" onClick={() => setEditing(false)}>Cancel</button><button type="button" className="danger" onClick={removeDeck}>Delete deck</button></div></form>}
-    <Generation deck={deck}/>
+    {deck.generation && 'kind' in deck.generation ? <GeminiGeneration key={deck.id} deck={deck} run={deck.generation}/> : <SampleGeneration deck={deck}/>}
     <div className="actions mode-links"><a className="button" href={path + '/study'}>Study cards</a><a className="secondary" href={path + '/quiz'}>Take a quiz</a><a className="secondary" href={path + '/history'}>Quiz history</a></div>
     <div className="section-row"><h2>Flashcards</h2><button className="secondary" onClick={() => setEditor({ card: newCard(), adding: true })}>+ Add card</button></div>
     {editor?.adding && <CardEditor key={editor.card.id} deck={deck} initial={editor.card} adding close={close}/>}

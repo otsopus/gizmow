@@ -13,6 +13,7 @@
     "@fontsource-variable/caveat": "^5.0.0",
     "@fontsource-variable/outfit": "^5.0.0",
     "@supabase/supabase-js": "^2.120.0",
+    "pdfjs-dist": "4.10.38",
     "react": "~19.3.0",
     "react-dom": "~19.3.0"
   },
@@ -22,6 +23,7 @@
     "@types/react-dom": "^19.0.0",
     "tailwindcss": "~4.3.0",
     "typescript": "^5.9.0",
-    "vite": "^8.0.0"
+    "vite": "^8.0.0",
+    "vite-plugin-static-copy": "^4.1.1"
   }
 }
