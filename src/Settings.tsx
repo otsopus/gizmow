@@ -7,7 +7,7 @@ export type Theme = 'system' | 'dark' | 'light'
 export type ThemeProps = { theme: Theme, changeTheme: (theme: Theme) => void }
 
 export function Settings({ theme, changeTheme }: ThemeProps) {
-  const { data, save, saveDevice } = useWorkspace()
+  const { data, save, saveDevice, flushStudy } = useWorkspace()
   const [message, setMessage] = useState('')
   const [accountError, setAccountError] = useState('')
   const [importing, setImporting] = useState(false)
@@ -80,16 +80,17 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
         <label>Import JSON backup<input type="file" accept=".json,application/json" disabled={importing} onChange={e => {
           const file = e.target.files?.[0]; e.target.value = ''; void restore(file)
         }}/></label><p role="status">{importing ? 'Reading backup…' : message}</p></section>
-      <section className="panel stack"><h2>Account</h2><p>Folders, decks, and cards are saved to Supabase. Study progress and quiz history are saved on this device.</p>
+      <section className="panel stack"><h2>Account</h2><p>Folders, decks, and cards are saved to Supabase. Study progress syncs across devices. Active quizzes and quiz history are saved on this device.</p>
         <div><button className="secondary" onClick={async () => {
           try {
+            if (navigator.onLine) await flushStudy()
             const { error } = await supabase!.auth.signOut({ scope: 'local' })
             if (error) throw error
           } catch { setAccountError('Sign-out failed. Check your connection and try again.') }
         }}>Sign out of this device</button></div>
         {accountError && <p role="alert">{accountError}</p>}
         <div><button className="danger" onClick={() => {
-          if (confirm('Clear study progress, active quizzes, and quiz history from this browser?'))
-            saveDevice(s => { s.quizzes = []; s.attempts = []; for (const deck of s.decks) for (const card of deck.cards) Object.assign(card, { difficult: false, firstReview: null, lastReview: null }) })
-        }}>Clear device progress</button></div></section></div></>
+          if (confirm('Clear active quizzes and quiz history from this browser?'))
+            saveDevice(s => { s.quizzes = []; s.attempts = [] })
+        }}>Clear local quizzes</button></div></section></div></>
 }

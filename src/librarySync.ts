@@ -3,7 +3,7 @@ import { decodeLibrary } from './backup.ts'
 
 type Row<T> = T & { position: number }
 type DeckRow = Row<Omit<Deck, 'cards'>>
-type CardRow = Row<Pick<Card, 'id' | 'prompt' | 'answer' | 'wrong' | 'pages'> & { deck_id: string, needs_review: boolean }>
+type CardRow = Row<Pick<Card, 'id' | 'prompt' | 'answer' | 'wrong' | 'pages'> & { deck_id: string, needs_review: boolean, first_review?: string | null, last_review?: string | null, difficult?: boolean | null }>
 export type Snapshot = { revision: number, folders: Row<Folder>[], decks: DeckRow[], cards: CardRow[] }
 export const emptyWorkspace = (): Workspace => ({ folders: [], decks: [], attempts: [], quizzes: [] })
 
@@ -35,8 +35,9 @@ export function mergeSnapshot(snapshot: Snapshot, device: Workspace): Workspace 
   for (const row of snapshot.cards) {
     const saved = prior.get(row.id)
     const group = groups.get(row.deck_id) ?? []
-    group.push({ ...row, needsReview: row.needs_review, difficult: saved?.difficult ?? false,
-      firstReview: saved?.firstReview ?? null, lastReview: saved?.lastReview ?? null })
+    group.push({ ...row, needsReview: row.needs_review, difficult: 'difficult' in row ? row.difficult === true : saved?.difficult ?? false,
+      firstReview: 'first_review' in row ? row.first_review ?? null : saved?.firstReview ?? null,
+      lastReview: 'last_review' in row ? row.last_review ?? null : saved?.lastReview ?? null })
     groups.set(row.deck_id,group)
   }
   const ids = new Set(snapshot.decks.map(d => d.id))
