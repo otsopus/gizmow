@@ -1,4 +1,4 @@
-.workspace {
+﻿.workspace {
   min-height: 100vh;
   background: radial-gradient(color-mix(in srgb, var(--line) 55%, transparent) .8px,transparent .8px) 0 0 / 18px 18px, var(--page);
   --surface: #fffdf7;
@@ -67,7 +67,7 @@
 .work-main .lecture-paper h3 { font-size: 2rem; }
 .work-main summary { padding: 10px 0; min-height: 44px; font-weight: 600; }
 .excerpt { padding: 8px 0; border-top: 1px solid var(--line); }
-.practice,.login-box { max-width: 720px; margin-inline: auto; }
+.practice { max-width: 720px; margin-inline: auto; }
 .practice-options { margin: 0 0 20px; align-items: end; }
 .study-card .card-inner { min-height: 245px; padding: clamp(20px,4vw,40px); }
 .study-card .card-text { font-size: clamp(1.55rem,3.8vw,2.4rem); }
@@ -92,3 +92,35 @@
   .work-heading { align-items: flex-start; }
   .card-row { align-items: flex-start; }
 }
+
+
+.login-page {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background-color: var(--purple);
+  background-image: linear-gradient(#ffffff10 1px, transparent 1px), linear-gradient(90deg, #ffffff10 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+.login-page .top-bar { color: var(--cream); }
+.login-card {
+  align-self: center;
+  justify-self: center;
+  width: min(calc(100% - 40px), 450px);
+  margin-block: 36px;
+  padding: clamp(28px, 5vw, 54px);
+  text-align: center;
+  background: var(--page);
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 6px 7px 0 #281d45;
+}
+.login-art { width: 140px; margin: 0 auto 22px; }
+.login-art svg { width: 100%; display: block; }
+.login-card h1 { margin: 0; font-size: clamp(2.65rem, 6vw, 3.65rem); line-height: 1; letter-spacing: -.065em; font-weight: 650; }
+.login-card h1 em { font-family: var(--hand); color: #6c4aaa; font-style: normal; }
+:root[data-theme="dark"] .login-card h1 em { color: #c4a9ff; }
+.login-intro { margin: 16px auto 28px; max-width: 31ch; color: var(--muted); line-height: 1.5; }
+.login-alert { margin: 0 0 18px; padding: 12px; background: #fff1cf; color: #573a16; border-radius: 8px; line-height: 1.4; }
+.login-action { width: 100%; min-height: 52px; padding: 10px 20px; box-shadow: 0 3px 0 var(--ink); }
+.login-action:disabled { cursor: default; background: var(--line); color: var(--text); transform: none; box-shadow: none; }

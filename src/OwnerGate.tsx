@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+﻿import { useEffect, useState, type ReactNode } from 'react'
+import { BrandMark, StarPal } from './Artwork'
 import { navigate } from './navigation'
 import { supabase } from './utils/supabase'
 
@@ -88,10 +89,20 @@ export function OwnerGate({ path, children }: { path: string, children: ReactNod
 
   if (allowed && !login) return children
   const checking = userId === undefined || (!!userId && !message)
-  return <main className="work-main"><section className="panel stack login-box">
-    <a className="back" href="/">Recall Club</a><h1>Your study desk<span>.</span></h1>
-    {message && <p role="alert">{message}</p>}
-    {checking && !message ? <p role="status">Checking workspace access…</p> :
-      <div><button className="button" disabled={busy || !supabase} onClick={signIn}>Sign in with Google</button></div>}
-  </section></main>
+  return <main className="login-page">
+    <header className="top-bar"><div className="header-content">
+      <a className="brand" href="/" aria-label="Recall Club home"><BrandMark/>Recall Club<span>.</span></a>
+    </div></header>
+    <section className="login-card" aria-labelledby="login-title">
+      <div className="login-art" aria-hidden="true"><StarPal/></div>
+      <h1 id="login-title">Your study <em>desk.</em></h1>
+      <p className="login-intro">Sign in with your approved Google account to open your workspace.</p>
+      {message && <p className="login-alert" role="alert">{message}</p>}
+      {checking && !message ? <p role="status">Checking workspace access…</p> :
+        <button className="button login-action" disabled={busy || !supabase} onClick={signIn}>
+          {busy ? 'Opening Google…' : 'Sign in with Google'}
+          <span aria-hidden="true">→</span>
+        </button>}
+    </section>
+  </main>
 }
