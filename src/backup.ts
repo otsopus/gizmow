@@ -3,7 +3,7 @@ import type { Attempt, Card, Deck, Folder, Library, Question, Quiz } from './mod
 import { lectures } from './samples.ts'
 
 // Decode into fresh objects so only fields in the backup format are restored.
-function fail(): never { throw new Error('This file contains invalid or inconsistent Recall Club data.') }
+function fail(): never { throw new Error('This file contains invalid or inconsistent WaniKnow? data.') }
 function obj(v: unknown): Record<string, unknown> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return fail()
   return v as Record<string, unknown>
@@ -86,13 +86,14 @@ export function decodeLibrary(v: unknown): Library {
   return { folders, decks, attempts }
 }
 export function exportBackup({ folders, decks, attempts }: Library) {
-  return JSON.stringify({ format: 'recall-club', version: 1, folders, decks, attempts }, null, 2)
+  return JSON.stringify({ format: 'waniknow', version: 1, folders, decks, attempts }, null, 2)
 }
 export function importBackup(text: string): Library {
   let raw: unknown
   try { raw = JSON.parse(text) } catch { throw new Error('Choose a valid JSON backup file.') }
   const data = obj(raw)
-  if (data.format !== 'recall-club' || data.version !== 1) throw new Error('Choose a Recall Club version 1 backup.')
+  // Continue accepting backups exported before the WaniKnow? rename.
+  if ((data.format !== 'waniknow' && data.format !== 'recall-club') || data.version !== 1) throw new Error('Choose a WaniKnow? version 1 backup.')
   const { folders, decks, attempts } = decodeLibrary(data)
   function remapper() {
     const ids = new Map<string, string>()

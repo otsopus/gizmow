@@ -5,7 +5,7 @@ returns jsonb language sql stable set search_path = '' as $$
   select case when event #>> '{user,app_metadata,provider}' = 'google'
     and lower(event #>> '{user,email}') = 'tjvina0151@gmail.com'
     then '{}'::jsonb
-    else '{"error":{"http_code":403,"message":"This account does not have access to Recall Club."}}'::jsonb end;
+    else '{"error":{"http_code":403,"message":"This account is not approved for WaniKnow? access."}}'::jsonb end;
 $$;
 revoke all on function public.recall_before_user_created(jsonb) from public, anon, authenticated;
 grant usage on schema public to supabase_auth_admin;

@@ -39,7 +39,7 @@ export function openOutbox(account: string): Promise<IDBDatabase> {
     let blocked = false
     request.onblocked = () => {
       blocked = true
-      reject(Error('Close other Recall Club tabs and retry the storage upgrade.'))
+      reject(Error('Close other WaniKnow? tabs and retry the storage upgrade.'))
     }
     request.onupgradeneeded = event => {
       if (event.oldVersion < 1) {

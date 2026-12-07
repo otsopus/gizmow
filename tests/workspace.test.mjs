@@ -69,6 +69,19 @@ test('backup copies remap linked folders, cards, attempts and deleted question r
   assert.notEqual(importBackup(json).folders[0].id, copies.folders[0].id)
 })
 
+test('backups use the new brand and still restore files exported before the rename', () => {
+  const data = seed(), raw = JSON.parse(exportBackup(data))
+  assert.equal(raw.format, 'waniknow')
+  raw.format = 'recall-club'
+  const restored = importBackup(JSON.stringify(raw))
+  assert.equal(restored.decks.length, data.decks.length)
+  assert.equal(restored.decks[0].cards[0].prompt, data.decks[0].cards[0].prompt)
+  assert.equal(restored.decks[0].folder, restored.folders[0].id)
+  assert.notEqual(restored.decks[0].id, data.decks[0].id)
+  raw.format = 'unknown-app'
+  assert.throws(() => importBackup(JSON.stringify(raw)), /WaniKnow\? version 1 backup/)
+})
+
 test('malformed and incompatible backups fail before import', () => {
   const raw = JSON.parse(exportBackup(seed()))
   for (const mutate of [
