@@ -1,10 +1,10 @@
-import type { Card, Deck, Folder, Workspace } from './model'
+import type { Attempt, Card, Deck, Folder, Workspace } from './model'
 import { decodeLibrary } from './backup.ts'
 
 type Row<T> = T & { position: number }
 type DeckRow = Row<Omit<Deck, 'cards'>>
 type CardRow = Row<Pick<Card, 'id' | 'prompt' | 'answer' | 'wrong' | 'pages'> & { deck_id: string, needs_review: boolean, first_review?: string | null, last_review?: string | null, difficult?: boolean | null }>
-export type Snapshot = { revision: number, folders: Row<Folder>[], decks: DeckRow[], cards: CardRow[] }
+export type Snapshot = { revision: number, folders: Row<Folder>[], decks: DeckRow[], cards: CardRow[], attempts?: Attempt[] }
 export const emptyWorkspace = (): Workspace => ({ folders: [], decks: [], attempts: [], quizzes: [] })
 
 function rows(workspace: Workspace) {
@@ -42,8 +42,9 @@ export function mergeSnapshot(snapshot: Snapshot, device: Workspace): Workspace 
   }
   const ids = new Set(snapshot.decks.map(d => d.id))
   const library = decodeLibrary({ folders: snapshot.folders, decks: snapshot.decks.map(d => ({ ...d,cards: groups.get(d.id) ?? [] })),
-    attempts: device.attempts.filter(a => ids.has(a.deckId)) })
-  return { ...library, quizzes: device.quizzes.filter(q => ids.has(q.deckId)) }
+    attempts: (snapshot.attempts ?? device.attempts).filter(a => ids.has(a.deckId)) })
+  const finished = new Set(library.attempts.map(a => a.id))
+  return { ...library, quizzes: device.quizzes.filter(q => ids.has(q.deckId) && !finished.has(q.id)) }
 }
 export function workspaceSnapshot(data: Workspace, revision: number): Snapshot {
   return { revision, ...rows(data) }

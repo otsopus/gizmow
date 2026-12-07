@@ -35,12 +35,24 @@ export function overlayEvents(data: Workspace, events: StudyEvent[]): Workspace 
 
 export function openOutbox(account: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('recall-study-' + account, 1)
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('events', { keyPath: 'sequence', autoIncrement: true })
-      request.result.createObjectStore('metadata')
+    const request = indexedDB.open('recall-study-' + account, 2)
+    let blocked = false
+    request.onblocked = () => {
+      blocked = true
+      reject(Error('Close other Recall Club tabs and retry the storage upgrade.'))
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onupgradeneeded = event => {
+      if (event.oldVersion < 1) {
+        request.result.createObjectStore('events', { keyPath: 'sequence', autoIncrement: true })
+        request.result.createObjectStore('metadata')
+      }
+      request.result.createObjectStore('attempts', { keyPath: 'id' })
+    }
+    request.onsuccess = () => {
+      if (blocked) { request.result.close(); return }
+      request.result.onversionchange = () => request.result.close()
+      resolve(request.result)
+    }
     request.onerror = () => reject(request.error)
   })
 }
@@ -52,7 +64,7 @@ export function listEvents(db: IDBDatabase): Promise<Entry[]> {
     req.onerror = () => reject(req.error)
   })
 }
-function committed(tx: IDBTransaction): Promise<void> {
+export function committed(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve()
     tx.onabort = () => reject(tx.error ?? Error('Study storage unavailable.'))

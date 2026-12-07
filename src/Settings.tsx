@@ -80,7 +80,7 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
         <label>Import JSON backup<input type="file" accept=".json,application/json" disabled={importing} onChange={e => {
           const file = e.target.files?.[0]; e.target.value = ''; void restore(file)
         }}/></label><p role="status">{importing ? 'Reading backup…' : message}</p></section>
-      <section className="panel stack"><h2>Account</h2><p>Folders, decks, and cards are saved to Supabase. Study progress syncs across devices. Active quizzes and quiz history are saved on this device.</p>
+      <section className="panel stack"><h2>Account</h2><p>Your library, study progress, and completed quizzes sync across devices. Unfinished quizzes stay on the device where you started them.</p>
         <div><button className="secondary" onClick={async () => {
           try {
             if (navigator.onLine) await flushStudy()
@@ -90,7 +90,7 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
         }}>Sign out of this device</button></div>
         {accountError && <p role="alert">{accountError}</p>}
         <div><button className="danger" onClick={() => {
-          if (confirm('Clear active quizzes and quiz history from this browser?'))
-            saveDevice(s => { s.quizzes = []; s.attempts = [] })
-        }}>Clear local quizzes</button></div></section></div></>
+          if (confirm('Discard all unfinished quizzes on this device?'))
+            saveDevice(s => { s.quizzes = [] })
+        }}>Discard unfinished quizzes</button></div></section></div></>
 }
