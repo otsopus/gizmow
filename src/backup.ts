@@ -67,7 +67,16 @@ export function decodeLibrary(v: unknown): Library {
   const data = obj(v)
   const folders: Folder[] = list(data.folders).map(v => { const f = obj(v); return { id: str(f.id), name: str(f.name) } })
   const decks = list(data.decks).map(deck)
-  const attempts: Attempt[] = list(data.attempts).map(v => ({ ...decodeQuiz(v), completed: date(obj(v).completed) }))
+  const attempts: Attempt[] = list(data.attempts).map(v => {
+    const raw = obj(v), quiz = decodeQuiz(v)
+    const attempt: Attempt = { ...quiz, completed: date(raw.completed) }
+    if (raw.score !== undefined) {
+      const earned = quiz.questions.filter(q => q.selected === q.answer).length
+      if (raw.score !== earned) return fail()
+      attempt.score = earned
+    }
+    return attempt
+  })
   const folderIds = new Set(unique(folders.map(f => f.id))), deckIds = new Set(unique(decks.map(d => d.id)))
   unique(decks.flatMap(d => d.cards.map(c => c.id)))
   unique(attempts.map(a => a.id))

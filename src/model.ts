@@ -22,7 +22,7 @@ export type Quiz = {
   id: string, deckId: string, mode: 'feedback' | 'exam', started: string,
   questions: Question[], index: number, parent: string | null
 }
-export type Attempt = Quiz & { completed: string }
+export type Attempt = Quiz & { completed: string, score?: number }
 export type Library = { folders: Folder[], decks: Deck[], attempts: Attempt[] }
 export type Workspace = Library & { quizzes: Quiz[] }
 

@@ -80,7 +80,8 @@ function QuizSetup({ deck }: { deck: Deck }) {
   </form>
 }
 function ActiveQuiz({ quiz }: { quiz: Quiz }) {
-  const { saveDevice: save } = useWorkspace()
+  const { saveDevice: save, finishQuiz } = useWorkspace()
+  const [submitting, setSubmitting] = useState(false)
   const question = quiz.questions[quiz.index]
   const [pick, setPick] = useState<string | null>(null)
   const feedback = quiz.mode === 'feedback'
@@ -95,18 +96,15 @@ function ActiveQuiz({ quiz }: { quiz: Quiz }) {
     })
   }
   function move(to: number) { if (update(q => { q.index = to })) setPick(null) }
-  function finish() {
+  async function finish() {
+    if (submitting) return
     const left = quiz.questions.filter(q => q.selected === null).length
     if (left && !confirm(`Submit with ${left} unanswered question(s)? They will count as incorrect.`)) return
-    if (save(s => {
-      if (s.attempts.some(a => a.id === quiz.id)) return
-      const q = s.quizzes.find(q => q.id === quiz.id)
-      if (!q) throw new Error('This attempt has ended.')
-      s.attempts.unshift({ ...q, completed: new Date().toISOString() })
-      s.quizzes = s.quizzes.filter(item => item.id !== q.id)
-    })) navigate('/attempts/' + quiz.id, true)
+    setSubmitting(true)
+    if (await finishQuiz(quiz.id)) navigate('/attempts/' + quiz.id, true)
+    else setSubmitting(false)
   }
-  return <section className="panel stack"><p className="eyeline">{modeName(quiz.mode)} · Question {quiz.index + 1} of {quiz.questions.length}</p><h2>{question.prompt}</h2>
+  return <section className="panel stack" inert={submitting} aria-busy={submitting}><p className="eyeline">{modeName(quiz.mode)} · Question {quiz.index + 1} of {quiz.questions.length}</p><h2>{question.prompt}</h2>
     <div className="stack choices">{question.choices.map(choice => <button className="secondary" aria-pressed={current === choice} disabled={locked}
       data-result={locked ? choiceResult(choice, question.answer, question.selected) : undefined}
       key={choice} onClick={() => feedback ? setPick(choice) : update(q => { q.questions[quiz.index].selected = choice })}>{choice}{locked && (question.answer === choice ? ' ✓' : question.selected === choice ? ' ✕' : '')}</button>)}</div>
@@ -127,12 +125,12 @@ export function QuizScreen({ deck }: { deck: Deck }) {
 export function History({ deck }: { deck: Deck }) {
   const { data } = useWorkspace()
   const attempts = data.attempts.filter(a => a.deckId === deck.id).sort((a, b) => b.completed.localeCompare(a.completed))
-  return <><DeckLink deck={deck}/><h1>Quiz history<span>.</span></h1><div className="stack">{attempts.map(a => <a className="panel card-row" key={a.id} href={'/attempts/' + a.id}><div><h3>{modeName(a.mode)}</h3><p>{displayTime(a.completed)}</p></div><strong>{score(a)} / {a.questions.length} →</strong></a>)}
+  return <><DeckLink deck={deck}/><h1>Quiz history<span>.</span></h1><div className="stack">{attempts.map(a => <a className="panel card-row" key={a.id} href={'/attempts/' + a.id}><div><h3>{modeName(a.mode)}</h3><p>{displayTime(a.completed)}</p></div><strong>{a.score ?? score(a)} / {a.questions.length} →</strong></a>)}
     {!attempts.length && <div className="panel stack"><h2>No completed quizzes yet</h2><div><a className="button" href={'/decks/' + deck.id + '/quiz'}>Take a quiz</a></div></div>}</div></>
 }
 export function Result({ attempt, deck }: { attempt: Attempt, deck: Deck }) {
   const { saveDevice: save } = useWorkspace()
-  const points = score(attempt), total = attempt.questions.length
+  const points = attempt.score ?? score(attempt), total = attempt.questions.length
   const { cards, skipped } = retryCards(deck, attempt)
   function retry() {
     if (save(s => {

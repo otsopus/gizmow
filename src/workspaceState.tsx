@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { decodeLibrary, decodeQuiz } from './backup'
-import { type Deck, uid, type Workspace } from './model'
+import { type Attempt, type Deck, uid, type Workspace } from './model'
+import { acknowledgeAttempts, listAttempts, migrateQuizHistory, nextAttempts, queueAttempt, withQueuedAttempts } from './quizHistory'
 import {
   emptyWorkspace,
   libraryChanges,
@@ -29,6 +30,7 @@ const Context = createContext<
     data: Workspace
     recordStudy: (event: Omit<StudyEvent, 'id'>) => Promise<boolean>
     flushStudy: () => Promise<void>
+    finishQuiz: (id: string) => Promise<boolean>
     save: (edit: Edit) => Promise<boolean>
     saveDevice: (edit: Edit) => boolean
     refresh: () => void
@@ -63,6 +65,7 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
   const db = useRef<IDBDatabase | null>(null)
   const [storageAttempt, retryStorage] = useState(0)
   const [pending, setPending] = useState<Entry[]>([])
+  const [queuedQuizzes, setQueuedQuizzes] = useState<Attempt[]>([])
   const [notice, setNotice] = useState('')
   const [syncing, setSyncing] = useState(false)
   const inFlight = useRef<Promise<void> | null>(null)
@@ -90,22 +93,33 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
               setNotice('A queued study change targeted a deleted card and could not be applied.')
             }
           }
-          const result = await supabase!.rpc('read_library').abortSignal(AbortSignal.timeout(20000))
+          const submissions = nextAttempts(await listAttempts(store))
+          if (submissions.length) {
+            setSyncing(true)
+            const response = await supabase!.rpc('submit_quiz_attempts', {account: ownerId, attempts: submissions})
+              .abortSignal(AbortSignal.timeout(20000))
+            if (response.error) throw Error(response.error.message)
+            if (response.data.length) setNotice('A queued quiz belonged to a deleted deck and could not be saved.')
+          }
+          const result = await supabase!.rpc('read_library_with_history').abortSignal(AbortSignal.timeout(20000))
           if (result.error) throw Error(result.error.message)
           if (token !== request.current || store !== db.current || writing.current) break
           const next = mergeSnapshot(result.data, readDevice())
           if (batch.length) await acknowledge(store, batch)
+          if (submissions.length) await acknowledgeAttempts(store, submissions)
           const remaining = await listEvents(store)
+          const remainingQuizzes = await listAttempts(store)
           if (token !== request.current || store !== db.current || writing.current) break
           snapshot.current = result.data
           setData(next)
           setPending(remaining)
+          setQueuedQuizzes(remainingQuizzes)
           setError('')
-          if (remaining.length) again.current = true
+          if (remaining.length || remainingQuizzes.length) again.current = true
         } catch (e) {
           if (store === db.current && token === request.current) {
             setError(
-              'Could not sync the library. Pending study changes stay on this device. ' +
+              'Could not sync the library. Pending changes stay on this device. ' +
                 (e instanceof Error ? e.message : 'Check your connection.'),
             )
           }
@@ -128,13 +142,16 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
         return
       }
       db.current = store
-      await migrateDeviceProgress(store, readDevice())
+      const device = readDevice()
+      await migrateDeviceProgress(store, device)
+      await migrateQuizHistory(store, device.attempts)
       if (!active) return
       setPending(await listEvents(store))
+      setQueuedQuizzes(await listAttempts(store))
       await refresh()
     }
-    void start().catch(() => {
-      if (active) setError('Could not open study storage. Allow browser storage and reload.')
+    void start().catch(e => {
+      if (active) setError('Could not open study storage. ' + (e instanceof Error ? e.message : 'Allow browser storage and reload.'))
     })
     const wake = () => {
       void refresh()
@@ -161,12 +178,36 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
     }
   }, [ownerId, refresh, storageAttempt])
   useEffect(() => {
-    if (!pending.length) return
+    if (!pending.length && !queuedQuizzes.length) return
     const timer = window.setInterval(() => {
       if (navigator.onLine) void refresh()
     }, 15000)
     return () => clearInterval(timer)
-  }, [pending.length, refresh])
+  }, [pending.length, queuedQuizzes.length, refresh])
+  async function finishQuiz(id: string) {
+    const store = db.current
+    if (!store || !snapshot.current) return false
+    try {
+      const device = readDevice()
+      const quiz = device.quizzes.find(q => q.id === id)
+      if (quiz) await queueAttempt(store, { ...quiz, completed: new Date().toISOString() })
+      const queued = await listAttempts(store)
+      const completed = queued.find(a => a.id === id) ?? snapshot.current.attempts?.find(a => a.id === id)
+      if (!completed) { await refresh(); return !!snapshot.current?.attempts?.some(a => a.id === id) }
+      setQueuedQuizzes(queued)
+      // The durable submission also suppresses this active quiz after a crash between writes.
+      const latest = readDevice()
+      latest.quizzes = latest.quizzes.filter(q => q.id !== id)
+      setData(mergeSnapshot(snapshot.current,latest))
+      try { localStorage.setItem(key, JSON.stringify(latest)) }
+      catch { setNotice('Quiz submitted. The browser could not clear its unfinished copy.') }
+      void refresh()
+      return true
+    } catch (e) {
+      setError('Could not finish saving this quiz on your device. ' + (e instanceof Error ? e.message : 'Try again.'))
+      return false
+    }
+  }
   async function recordStudy(change: Omit<StudyEvent, 'id'>) {
     const store = db.current
     if (!store) return false
@@ -183,7 +224,7 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
   function saveDevice(edit: Edit) {
     if (!snapshot.current || writing.current) return false
     try {
-      const next = overlayEvents(mergeSnapshot(snapshot.current, readDevice()), pending)
+      const next = withQueuedAttempts(overlayEvents(mergeSnapshot(snapshot.current, readDevice()), pending), queuedQuizzes)
       edit(next)
       localStorage.setItem(key, JSON.stringify(next))
       setData(next)
@@ -202,7 +243,7 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
     let committed = false
     try {
       const device = readDevice()
-      const before = mergeSnapshot(snapshot.current, device)
+      const before = withQueuedAttempts(mergeSnapshot(snapshot.current, device),queuedQuizzes)
       const next = structuredClone(before)
       edit(next)
       decodeLibrary(next)
@@ -211,14 +252,18 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
       const initialProgress = next.decks.flatMap((d) =>
         d.cards.filter((c) => !existing.has(c.id)).flatMap(seedProgress)
       )
-      const result = await supabase!.rpc('save_library_with_progress', {
+      const previousAttempts = new Set(before.attempts.map(a => a.id))
+      const newAttempts = next.attempts.filter(a => !previousAttempts.has(a.id))
+      const result = await supabase!.rpc('save_library_with_history', {
         expected: snapshot.current.revision,
-        changes: { ...changes, initialProgress },
+        changes: { ...changes, initialProgress, newAttempts },
       })
       if (result.error) throw Error(result.error.message)
       committed = true
       const previousCards = new Map(snapshot.current.cards.map((card) => [card.id, card]))
       const updated = workspaceSnapshot(next, result.data)
+      const keptDecks = new Set(next.decks.map(d => d.id))
+      updated.attempts = [...(snapshot.current.attempts ?? []), ...newAttempts].filter(a => keptDecks.has(a.deckId))
       for (const row of updated.cards) {
         const prior = previousCards.get(row.id)
         if (prior && 'first_review' in prior) {
@@ -232,17 +277,11 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
       snapshot.current = updated
       // Another tab may have recorded a review or finished a quiz during the request.
       const latest = readDevice()
-      const previousAttempts = new Set(before.attempts.map((a) => a.id))
       const previousQuizzes = new Set(before.quizzes.map((q) => q.id))
       const merged = mergeSnapshot(snapshot.current, {
         decks: [...next.decks, ...latest.decks],
         folders: next.folders,
-        attempts: [
-          ...latest.attempts,
-          ...next.attempts.filter((a) =>
-            !previousAttempts.has(a.id) && !latest.attempts.some((other) => other.id === a.id)
-          ),
-        ],
+        attempts: updated.attempts,
         quizzes: [
           ...latest.quizzes,
           ...next.quizzes.filter((q) =>
@@ -293,7 +332,8 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
   return (
     <Context.Provider
       value={{
-        data: overlayEvents(data, pending),
+        data: withQueuedAttempts(overlayEvents(data, pending),queuedQuizzes),
+        finishQuiz,
         recordStudy,
         flushStudy: refresh,
         save,
@@ -305,6 +345,7 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
     >
       {error && <p role='alert' className='save-error'>{error}</p>}
       {notice && <p role='status'>{notice}</p>}
+      {queuedQuizzes.length > 0 && <p role="status">{queuedQuizzes.length} completed quiz submission(s) {syncing ? 'syncing' : 'pending sync'} <button onClick={refresh}>Retry sync</button></p>}
       {pending.length > 0 && (
         <p role='status'>
           {pending.length} study change(s) {syncing ? 'syncing' : 'pending sync'}{' '}
