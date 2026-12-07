@@ -1,4 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { AccountCleanup } from './AccountDeletion'
+import { deletionKey } from './accountData'
 import { BrandMark } from './Artwork'
 import { DeckScreen } from './Deck'
 import { LibraryScreen } from './Library'
@@ -38,5 +40,14 @@ function WorkspaceRoutes({ path, theme, changeTheme }: ThemeProps & { path: stri
     <main id="work-main" className="work-main" tabIndex={-1} key={path.split('?')[0]}>{screen}</main></div>
 }
 export function Workspace(props: ThemeProps & { path: string }) {
+  const [deletedOwner] = useState(() => localStorage.getItem(deletionKey))
+  useEffect(() => {
+    const onDeletion = (e: StorageEvent) => {
+      if (e.key === deletionKey && e.newValue) location.replace('/')
+    }
+    window.addEventListener('storage', onDeletion)
+    return () => window.removeEventListener('storage', onDeletion)
+  }, [])
+  if (deletedOwner) return <AccountCleanup owner={deletedOwner}/>
   return <OwnerGate path={props.path}>{ownerId => <WorkspaceProvider key={ownerId} ownerId={ownerId}><WorkspaceRoutes {...props}/></WorkspaceProvider>}</OwnerGate>
 }

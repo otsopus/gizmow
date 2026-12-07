@@ -29,3 +29,19 @@ In **Settings → Library backup**, select **Export JSON backup** while connecte
 To restore, choose **Import JSON backup** and select the downloaded file. Each folder, deck, card, and completed quiz gets a new ID. If a restore is interrupted, retry the same file in the same browser and owner account. Once a restore is confirmed, importing the file again creates another set of copies.
 
 Verify the restored copy by opening a deck and checking its card wording, source pages, difficult flags, review times, and quiz history. For a partially generated deck, reselect the original PDF when you want to resume. Keep the PDF separately. The JSON file contains study content in plain text.
+
+## Activate account deletion
+
+1. In the hosted Supabase SQL Editor, apply the [account deletion migration](../supabase/migrations/20261207000600_account_deletion.sql) after the backup migration.
+2. From the repository root, deploy the Edge Function to the same project as Google sign-in.
+
+   ```powershell
+   npx supabase functions deploy delete-account --project-ref yiecnflyprgqdarjutew --no-verify-jwt
+   ```
+
+3. In **Supabase Dashboard → Edge Functions → Secrets**, create `ALLOWED_ORIGINS` if it is missing, or edit it if you added it during Gemini setup. For local testing at the default Vite address, the value is `http://localhost:5173`. The functions already use that origin when the secret is absent. For a deployed frontend, enter its exact origin. To allow both, enter them in one comma-separated value, such as `http://localhost:5173,https://your-app.pages.dev`, replacing the example domain with yours. Use the scheme, hostname and port from the browser address bar. Omit paths and trailing slashes. Select **Save** and run or deploy the updated frontend. [Supabase Edge Function secrets](https://supabase.com/docs/guides/functions/secrets)
+
+   The function forwards the user's bearer token to the Supabase Data API for verification. Only after the database verifies the Google owner and the current session does the function use the server-side `SUPABASE_SERVICE_ROLE_KEY` to delete that Auth user. Keep this key in the Edge Function environment. [Supabase Auth admin deletion](https://supabase.com/docs/reference/javascript/auth-admin-deleteuser)
+4. Open **Settings → Account → Delete Recall Club account**. To check the confirmation screen with your real library, select **Cancel**. Test the final confirmation in a disposable Supabase project configured for its own test Google owner. After five minutes, confirming should ask you to sign in again. Returning from Google opens the review screen and requires a new confirmation.
+
+Deleting the account removes its cloud library, study progress, quiz history and original answers. The browser used for deletion clears its session, cached library, unfinished quizzes and pending changes. Downloaded JSON backups remain in your files. To erase cached data on another device, clear this site's browser data there. Signing in again with the approved Google address creates a new account with an empty cloud library.

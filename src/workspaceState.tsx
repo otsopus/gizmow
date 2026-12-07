@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { decodeLibrary, decodeQuiz } from './backup'
+import { deletionKey, pendingDeletionKey, prepareDeviceLibrary } from './accountData'
 import { prepareBackup, restoreBackup } from './cloudBackup'
 import { type Attempt, type Deck, uid, type Workspace } from './model'
 import { acknowledgeAttempts, listAttempts, migrateQuizHistory, nextAttempts, queueAttempt, withQueuedAttempts } from './quizHistory'
@@ -29,6 +30,7 @@ type Edit = (draft: Workspace) => void
 const Context = createContext<
   {
     data: Workspace
+    deleteAccount: () => Promise<'reauthenticate' | 'deleted'>
     recordStudy: (event: Omit<StudyEvent, 'id'>) => Promise<boolean>
     flushStudy: () => Promise<void>
     downloadBackup: () => Promise<string>
@@ -61,7 +63,7 @@ export function readDevice(storageKey = key): Workspace {
 export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; ownerId: string }) {
   const [data, setData] = useState<Workspace | null>(null)
   const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [saving, setSaving] = useState<boolean | 'deleting'>(false)
   const snapshot = useRef<Snapshot | null>(null)
   const writing = useRef(false)
   const request = useRef(0)
@@ -139,6 +141,8 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
   useEffect(() => {
     let active = true
     async function start() {
+      await prepareDeviceLibrary(ownerId)
+      if (!active) return
       const store = await openOutbox(ownerId)
       if (!active) {
         store.close()
@@ -197,6 +201,35 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
       if (db.current !== store) throw Error('Sign in again to export this library.')
       return data
     })
+  }
+  async function deleteAccount(): Promise<'reauthenticate' | 'deleted'> {
+    if (writing.current) throw Error('Wait for the current library save and try again.')
+    writing.current = true
+    setSaving('deleting')
+    ++request.current
+    try {
+      // Record the owner before sending so a reload can check a lost response.
+      localStorage.setItem(pendingDeletionKey, ownerId)
+      const {data, error, response} = await supabase!.functions.invoke('delete-account', {
+        body: {confirmed: true, expectedOwner: ownerId},
+        timeout: 40000,
+      })
+      if (error) {
+        const detail = await response?.json().catch(() => null)
+        if (detail?.code === 'reauthenticate' || response?.status === 401) {
+          localStorage.removeItem(pendingDeletionKey)
+          return 'reauthenticate'
+        }
+        throw Error(detail?.error || 'Could not confirm account deletion. Check your connection and retry.')
+      }
+      if (data?.deleted !== true) throw Error('Could not confirm account deletion. Try again.')
+      localStorage.setItem(deletionKey, ownerId)
+      location.replace('/account-deleted')
+      return 'deleted'
+    } finally {
+      writing.current = false
+      setSaving(false)
+    }
   }
   async function restoreFile(text: string) {
     const store = db.current
@@ -364,6 +397,7 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
   return (
     <Context.Provider
       value={{
+        deleteAccount,
         data: withQueuedAttempts(overlayEvents(data, pending),queuedQuizzes),
         finishQuiz,
         recordStudy,
@@ -386,8 +420,8 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
           <button type='button' onClick={refresh}>Retry sync</button>
         </p>
       )}
-      {saving && <p role='status'>Saving library...</p>}
-      <div inert={saving}>{children}</div>
+      {saving && <p role='status'>{saving === 'deleting' ? 'Verifying account deletion…' : 'Saving library...'}</p>}
+      <div inert={!!saving}>{children}</div>
     </Context.Provider>
   )
 }

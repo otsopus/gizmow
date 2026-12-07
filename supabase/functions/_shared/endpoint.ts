@@ -36,11 +36,11 @@ export async function handleRequest(
     })
     if (!res.ok) {
       if ([401, 403, 404].includes(res.status)) {
-        throw new GenerationError(res.status, 'Owner access or generation setup could not be verified.')
+        throw new GenerationError(res.status, 'Owner access or function setup could not be verified.')
       }
       const err = await res.json()
       if (err.code === 'P0001') throw new GenerationError(409, err.message)
-      throw new GenerationError(409, 'Deck or batch unavailable. Refresh the library before retrying.')
+      throw new GenerationError(409, 'The database request failed. Refresh before retrying.')
     }
     return res.json()
   }
@@ -76,8 +76,8 @@ export async function handleRequest(
   } catch (err) {
     if (err instanceof GenerationError) return reply(err.status, { error: err.message })
     if (err instanceof Error && ['TimeoutError', 'AbortError'].includes(err.name)) {
-      return reply(504, { error: 'Gemini timed out. Please retry.' })
+      return reply(504, { error: 'The request timed out. Please retry.' })
     }
-    return reply(502, { error: 'Generation interrupted. Check your connection and retry.' })
+    return reply(502, { error: 'The request was interrupted. Check your connection and retry.' })
   }
 }

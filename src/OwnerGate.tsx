@@ -2,10 +2,23 @@
 import { BrandMark, StarPal } from './Artwork'
 import { navigate } from './navigation'
 import { supabase } from './utils/supabase'
+import { deletionKey, pendingDeletionKey } from './accountData'
 
 const returnKey = 'recall-auth-return'
 function destination(path: string | null) {
   return path && /^\/(library|upload|settings|decks|attempts)([/?]|$)/.test(path) ? path : '/library'
+}
+
+export async function startGoogleSignIn(next: string, reauthenticate = false) {
+  sessionStorage.setItem(returnKey, destination(next))
+  const { error } = await supabase!.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: location.origin + '/auth/callback',
+      queryParams: reauthenticate ? { prompt: 'select_account', max_age: '0' } : { prompt: 'select_account' },
+    },
+  })
+  if (error) throw error
 }
 
 export function OwnerGate({ path, children }: { path: string, children: (ownerId: string) => ReactNode }) {
@@ -52,6 +65,15 @@ export function OwnerGate({ path, children }: { path: string, children: (ownerId
     async function verify() {
       const { data, error } = await client.rpc('is_recall_owner')
       if (!active) return
+      if (!error && data === false && localStorage.getItem(pendingDeletionKey) === userId) {
+        const receipt = await client.rpc('authorize_account_deletion', {expected_owner: userId})
+        if (!active) return
+        if (receipt.data?.status === 'deleted' && receipt.data.owner === userId) {
+          localStorage.setItem(deletionKey, userId!)
+          location.replace('/account-deleted')
+          return
+        }
+      }
       if (error) setMessage('Could not verify workspace access. Check your connection and the Supabase auth setup.')
       else if (data === true) { setMessage(''); setVerified(userId!) }
       else setMessage('This Google account does not have access to Recall Club.')
@@ -75,12 +97,7 @@ export function OwnerGate({ path, children }: { path: string, children: (ownerId
     setBusy(true)
     setMessage('')
     try {
-      sessionStorage.setItem(returnKey, destination(new URLSearchParams(location.search).get('next') ?? (login ? null : path)))
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: location.origin + '/auth/callback', queryParams: { prompt: 'select_account' } },
-      })
-      if (error) throw error
+      await startGoogleSignIn(new URLSearchParams(location.search).get('next') ?? (login ? '/library' : path))
     } catch {
       setBusy(false)
       setMessage('Could not start Google sign-in. Allow browser storage and check your connection.')
