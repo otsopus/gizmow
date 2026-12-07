@@ -103,6 +103,8 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
           } catch { setAccountError('Sign-out failed. Check your connection and try again.') }
         }}>Sign out of this device</button></div>
         {accountError && <p role="alert">{accountError}</p>}
+      </section>
+      <section className="panel stack"><h2>Data and account deletion</h2>
         <div><button className="danger" onClick={() => {
           if (confirm('Discard all unfinished quizzes on this device?'))
             saveDevice(s => { s.quizzes = [] })
