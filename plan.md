@@ -283,7 +283,7 @@ Implement one feature at a time and ask the owner before starting each subsequen
 6. **Study progress sync** — implemented owner-scoped review timestamps and difficult flags, an IndexedDB queue for offline changes, and replay deduplication. Apply the migration and run the [two-device checks](docs/library-setup.md#verify-study-sync).
 7. **Quiz history sync** — implemented immutable completed attempts, server scoring, and account-scoped offline submission replay. Apply the migration and use the [two-device quiz verification steps](docs/library-setup.md#verify-completed-quiz-sync).
 8. **Cloud backup and restore** — implemented a device JSON download from a synchronized cloud snapshot and transactional restore as separate copies. Follow the [backup setup and verification guide](docs/library-setup.md#activate-cloud-backup-and-restore).
-9. **Account deletion** — confirm recent authentication and remove owned server data and local state.
+9. **Account deletion** — implemented explicit confirmation, a five-minute Google session check, deletion of the Supabase Auth user and owned data, and browser cleanup. Follow the [activation and verification guide](docs/library-setup.md#activate-account-deletion).
 
 | Order | Deliverable | Exit condition |
 | --- | --- | --- |

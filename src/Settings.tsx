@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { readDevice, useWorkspace } from './workspaceState'
 import { supabase } from './utils/supabase'
+import { DeleteAccount } from './AccountDeletion'
 
 export type Theme = 'system' | 'dark' | 'light'
 export type ThemeProps = { theme: Theme, changeTheme: (theme: Theme) => void }
@@ -105,5 +106,6 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
         <div><button className="danger" onClick={() => {
           if (confirm('Discard all unfinished quizzes on this device?'))
             saveDevice(s => { s.quizzes = [] })
-        }}>Discard unfinished quizzes</button></div></section></div></>
+        }}>Discard unfinished quizzes</button></div>
+        <DeleteAccount/></section></div></>
 }
