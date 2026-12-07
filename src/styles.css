@@ -24,13 +24,13 @@ button { font: inherit; }
 :focus-visible { outline: 3px solid #00a7ab; outline-offset: 4px; }
 .skip-link { position: fixed; z-index: 10; top: -80px; left: 12px; background: white; padding: 12px; color: var(--ink); }
 .skip-link:focus { top: 10px; }
-.purple-world {
+.purple-world,.work-bar {
   color: var(--cream);
   background-color: var(--purple);
   background-image: linear-gradient(rgba(229,218,255,.062) 1px,transparent 1px),linear-gradient(90deg,rgba(229,218,255,.062) 1px,transparent 1px);
   background-size: 40px 40px;
-  padding-bottom: 70px;
 }
+.purple-world { padding-bottom: 70px; }
 .top-bar { border-bottom: 1px solid #ffffff28; }
 .header-content { max-width: 1280px; margin: auto; padding: 15px clamp(24px,5vw,66px); display: flex; align-items: center; justify-content: space-between; gap: 24px; position: relative; }
 .brand { display: inline-flex; align-items: center; min-height: 44px; font-weight: 730; font-size: 1.7rem; line-height: 1; letter-spacing: -.065em; white-space: nowrap; }
