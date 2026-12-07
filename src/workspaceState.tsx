@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { decodeLibrary, decodeQuiz } from './backup'
+import { prepareBackup, restoreBackup } from './cloudBackup'
 import { type Attempt, type Deck, uid, type Workspace } from './model'
 import { acknowledgeAttempts, listAttempts, migrateQuizHistory, nextAttempts, queueAttempt, withQueuedAttempts } from './quizHistory'
 import {
@@ -30,6 +31,8 @@ const Context = createContext<
     data: Workspace
     recordStudy: (event: Omit<StudyEvent, 'id'>) => Promise<boolean>
     flushStudy: () => Promise<void>
+    downloadBackup: () => Promise<string>
+    restoreFile: (text: string) => ReturnType<typeof restoreBackup>
     finishQuiz: (id: string) => Promise<boolean>
     save: (edit: Edit) => Promise<boolean>
     saveDevice: (edit: Edit) => boolean
@@ -184,6 +187,35 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
     }, 15000)
     return () => clearInterval(timer)
   }, [pending.length, queuedQuizzes.length, refresh])
+  async function downloadBackup() {
+    const store = db.current
+    if (!store || writing.current) throw Error('Wait for the current library save and try again.')
+    return prepareBackup(store, refresh, async () => {
+      const {data, error} = await supabase!.rpc('export_library_snapshot', {account: ownerId})
+        .abortSignal(AbortSignal.timeout(60000))
+      if (error) throw Error('Could not download the cloud backup. ' + error.message)
+      if (db.current !== store) throw Error('Sign in again to export this library.')
+      return data
+    })
+  }
+  async function restoreFile(text: string) {
+    const store = db.current
+    if (!store || writing.current) throw Error('Wait for the current library save and try again.')
+    writing.current = true
+    setSaving(true)
+    ++request.current
+    try {
+      return await restoreBackup(store, text, async (library, operation_id, file_digest) => {
+        const {error} = await supabase!.rpc('restore_library_backup', {account: ownerId, operation_id, file_digest, library})
+          .abortSignal(AbortSignal.timeout(60000))
+        if (error) throw Error('Could not confirm the restore. You can retry the same file. ' + error.message)
+      })
+    } finally {
+      writing.current = false
+      setSaving(false)
+      void refresh()
+    }
+  }
   async function finishQuiz(id: string) {
     const store = db.current
     if (!store || !snapshot.current) return false
@@ -336,6 +368,8 @@ export function WorkspaceProvider({ children, ownerId }: { children: ReactNode; 
         finishQuiz,
         recordStudy,
         flushStudy: refresh,
+        downloadBackup,
+        restoreFile,
         save,
         saveDevice,
         refresh: () => {

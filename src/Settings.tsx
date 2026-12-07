@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { exportBackup, importBackup } from './backup'
+import { useEffect, useRef, useState } from 'react'
 import { readDevice, useWorkspace } from './workspaceState'
 import { supabase } from './utils/supabase'
 
@@ -7,10 +6,18 @@ export type Theme = 'system' | 'dark' | 'light'
 export type ThemeProps = { theme: Theme, changeTheme: (theme: Theme) => void }
 
 export function Settings({ theme, changeTheme }: ThemeProps) {
-  const { data, save, saveDevice, flushStudy } = useWorkspace()
+  const { save, saveDevice, flushStudy, downloadBackup, restoreFile } = useWorkspace()
   const [message, setMessage] = useState('')
   const [accountError, setAccountError] = useState('')
   const [importing, setImporting] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [prepared, setPrepared] = useState<{url: string, name: string} | null>(null)
+  const active = useRef(true)
+  useEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
+  useEffect(() => () => { if (prepared) URL.revokeObjectURL(prepared.url) }, [prepared])
   const [checking, setChecking] = useState(false)
   const [connection, setConnection] = useState('')
   const [legacy, setLegacy] = useState(() => !!localStorage.getItem('recall-workspace-v1') && !localStorage.getItem('recall-library-imported'))
@@ -51,22 +58,27 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
       setChecking(false)
     }
   }
-  function download() {
-    const url = URL.createObjectURL(new Blob([exportBackup(data)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url; a.download = 'recall-club-' + new Date().toISOString().slice(0, 10) + '.json'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10000)
+  async function download() {
+    setExporting(true); setPrepared(null); setMessage('')
+    try {
+      const text = await downloadBackup()
+      if (!active.current) return
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+      const name = 'recall-club-' + new Date().toISOString().slice(0, 10) + '.json'
+      setPrepared({url, name})
+      const link = document.createElement('a')
+      link.href = url; link.download = name
+      document.body.append(link); link.click(); link.remove()
+      setMessage('Backup ready. If the download did not start, use the download link.')
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not prepare the backup.') }
+    finally { setExporting(false) }
   }
   async function restore(file?: File) {
     if (!file) return
     setImporting(true); setMessage('')
     try {
-      if (file.size > 20 * 1024 * 1024) throw new Error('Choose a backup smaller than 20 MiB.')
-      const copy = importBackup(await file.text())
-      if (await save(s => {
-        s.folders.push(...copy.folders); s.decks.push(...copy.decks); s.attempts.push(...copy.attempts)
-      })) setMessage(`Imported ${copy.folders.length} folders, ${copy.decks.length} decks, and ${copy.attempts.length} completed quizzes as copies.`)
+      const copy = await restoreFile(await file.text())
+      setMessage(`Restored ${copy.folders} folders, ${copy.decks} decks, and ${copy.attempts} completed quizzes as copies.`)
     } catch (e) { setMessage((e as Error).message) }
     finally { setImporting(false) }
   }
@@ -75,11 +87,12 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
       <section className="panel stack"><h2>Supabase connection</h2>
         <div><button className="button" disabled={checking} onClick={checkConnection}>Check connection</button></div>
         <p role="status">{checking ? 'Checking connection…' : connection}</p></section>
-      <section className="panel stack"><h2>Library backup</h2><p>Export folders, decks, study progress, and completed quizzes. Importing adds separate copies of folders, decks, and cards to your cloud library.</p><div><button className="button" onClick={download}>Export JSON backup</button></div>
-        {legacy && <div><button className="secondary" disabled={importing} onClick={migrate}>Import previous browser library</button></div>}
-        <label>Import JSON backup<input type="file" accept=".json,application/json" disabled={importing} onChange={e => {
+      <section className="panel stack"><h2>Library backup</h2><p>Download your cloud library as a JSON file on this device. Restoring a file adds separate copies to your library.</p><div><button className="button" disabled={exporting || importing} onClick={download}>Export JSON backup</button></div>
+        {prepared && <a href={prepared.url} download={prepared.name}>Download {prepared.name}</a>}
+        {legacy && <div><button className="secondary" disabled={importing || exporting} onClick={migrate}>Import previous browser library</button></div>}
+        <label>Import JSON backup<input type="file" accept=".json,application/json" disabled={importing || exporting} onChange={e => {
           const file = e.target.files?.[0]; e.target.value = ''; void restore(file)
-        }}/></label><p role="status">{importing ? 'Reading backup…' : message}</p></section>
+        }}/></label><p role="status">{exporting ? 'Syncing and preparing your cloud backup…' : importing ? 'Restoring library…' : message}</p></section>
       <section className="panel stack"><h2>Account</h2><p>Your library, study progress, and completed quizzes sync across devices. Unfinished quizzes stay on the device where you started them.</p>
         <div><button className="secondary" onClick={async () => {
           try {
