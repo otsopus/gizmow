@@ -30,12 +30,12 @@ function WorkspaceRoutes({ path, theme, changeTheme }: ThemeProps & { path: stri
   else screen = <section className="panel stack"><h1>Page unavailable</h1><p>This study item may have been removed.</p><div><a className="button" href="/library">Back to library</a></div></section>
   useEffect(() => {
     const name = document.querySelector('.work-main h1')?.textContent?.replace(/\.$/, '') || 'Study desk'
-    document.title = name + ' · Recall Club'
+    document.title = name + ' · WaniKnow?'
     const main = document.querySelector<HTMLElement>('.work-main')
     main?.focus({ preventScroll: true })
   }, [path])
   return <div className="workspace"><a className="skip-link" href="#work-main">Skip to content</a>
-    <header className="work-bar"><div className="header-content"><a className="brand" href="/" aria-label="Recall Club home"><BrandMark/>Recall Club<span>.</span></a>
+    <header className="work-bar"><div className="header-content"><a className="brand" href="/" aria-label="WaniKnow? home"><BrandMark/>WaniKnow<span>?</span></a>
       <nav className="actions" aria-label="Workspace"><a aria-current={section === 'library' ? 'page' : undefined} href="/library">Library</a><a aria-current={section === 'settings' ? 'page' : undefined} href="/settings">Settings</a></nav></div></header>
     <main id="work-main" className="work-main" tabIndex={-1} key={path.split('?')[0]}>{screen}</main></div>
 }

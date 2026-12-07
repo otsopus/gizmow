@@ -3,7 +3,7 @@ import { handleRequest } from '../_shared/endpoint.ts'
 Deno.serve(req => handleRequest(req, async ({ confirmed, expectedOwner }, rpc, reply) => {
   if (confirmed !== true || typeof expectedOwner !== 'string' ||
       !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(expectedOwner)) {
-    return reply(400, { error: 'Confirm deletion of your signed-in Recall Club account.' })
+    return reply(400, { error: 'Confirm deletion of your signed-in WaniKnow? account.' })
   }
   const decision = await rpc('authorize_account_deletion', { expected_owner: expectedOwner })
   if (!decision || typeof decision !== 'object' || !('status' in decision)) {

@@ -13,7 +13,7 @@ export async function clearDeviceLibrary(owner: string) {
     const request = indexedDB.deleteDatabase('recall-study-' + owner)
     request.onsuccess = () => resolve()
     request.onerror = () => reject(request.error)
-    request.onblocked = () => reject(Error('Close other Recall Club tabs, then retry.'))
+    request.onblocked = () => reject(Error('Close other WaniKnow? tabs, then retry.'))
   })
   if (localStorage.getItem(deviceOwnerKey) === owner) localStorage.removeItem(deviceOwnerKey)
   if (localStorage.getItem(pendingDeletionKey) === owner) localStorage.removeItem(pendingDeletionKey)

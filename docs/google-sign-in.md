@@ -20,7 +20,7 @@ values (lower(trim('friend@example.com')))
 on conflict (email) do nothing;
 ```
 
-If your external Google OAuth app is in testing mode, add the address to its test users too. They can now select **Sign in with Google** in Recall Club. Their first login creates their account.
+If your external Google OAuth app is in testing mode, add the address to its test users too. They can now open WaniKnow? and select **Sign in with Google**. Their first login creates their account.
 
 To revoke cloud access, run:
 
@@ -32,6 +32,8 @@ where email = lower(trim('friend@example.com'));
 Removal takes effect on the next server-side access check. It preserves the user's cloud library and any copies already on their devices. Approving the same address again restores access to the existing account.
 
 ## Verify access
+
+For an existing deployment, apply the [WaniKnow? brand migration](../supabase/migrations/20261208000100_waniknow_brand.sql) after the approved accounts migration to update the signup rejection message. Redeploy the `delete-account` Edge Function to update its confirmation message. Existing auth hook names, database identifiers, and browser storage keys remain compatible with saved accounts and study data.
 
 Start the app with `npm run dev -- --port 5173 --strictPort`. Open `http://localhost:5173/settings` in a private window and sign in with the approved account. You should return to Settings. Reload and confirm Settings opens again, then sign out of this device and revisit Settings to confirm it requires sign-in. Existing library data stays in the same browser.
 

@@ -16,7 +16,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
       where email = lower(event #>> '{user,email}')
     )
     then '{}'::jsonb
-    else '{"error":{"http_code":403,"message":"This account does not have access to Recall Club."}}'::jsonb end;
+    else '{"error":{"http_code":403,"message":"This account is not approved for WaniKnow? access."}}'::jsonb end;
 $$;
 
 create or replace function public.is_recall_owner()

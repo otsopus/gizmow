@@ -86,7 +86,7 @@ const steps = [
 ] as const
 const faqs = [
   ['Can I try it with my own PDF?', 'Open the library and choose Import lecture. Select a text-based PDF, inspect the pages you want to study, and send them to Gemini to generate editable flashcards.'],
-  ['Is this a shared study library?', 'Recall Club is designed for one private account with a personal library of courses and lecture decks.'],
+  ['Is this a shared study library?', 'WaniKnow? is designed for one private account with a personal library of courses and lecture decks.'],
   ['Can I use the demo on my phone or iPad?', 'Yes. Tap a card to reveal its answer, then use the previous and next controls to explore the sample deck.'],
 ]
 
@@ -114,14 +114,14 @@ function App() {
   function toggleTheme() { changeTheme(dark ? 'light' : 'dark') }
   useEffect(() => {
     setMenu(false)
-    if (path.split('?')[0] === '/') document.title = 'Recall Club · Your personal study space'
+    if (path.split('?')[0] === '/') document.title = 'WaniKnow? · Stay curious. Make it stick.'
   }, [path])
   if (path.split('?')[0] !== '/') return <Suspense fallback={<p role="status">Opening study desk...</p>}><Workspace path={path} theme={theme ?? 'system'} changeTheme={changeTheme}/></Suspense>
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
     <div className="purple-world" id="top">
       <header className="top-bar"><div className="header-content">
-        <a className="brand" href="#top" aria-label="Recall Club home"><BrandMark/>Recall Club<span>.</span></a>
+        <a className="brand" href="#top" aria-label="WaniKnow? home"><BrandMark/>WaniKnow<span>?</span></a>
         <nav aria-label="Main navigation" className="desktop-nav">{navLinks.map(([label, href]) => <a key={href} href={href}>{label}</a>)}</nav>
         <div className="header-actions"><button className="icon-button" onClick={toggleTheme} aria-label={'Switch to ' + (dark ? 'light' : 'dark') + ' theme'}><Icon name={dark ? 'sun' : 'moon'} size={19}/></button>
           <a className="button nav-cta" href="/library">Open library</a>
@@ -136,8 +136,8 @@ function App() {
           <div className="hero-art right-art"><CardStack/></div>
           <div className="hero-copy">
             <p className="kicker"><Spark/> Your personal study space</p>
-            <h1 id="headline">Less cramming.<br/><em>More recalling.<svg viewBox="0 0 430 18" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12Q181 0 422 9M88 16Q253 9 387 13" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"/></svg></em></h1>
-            <p className="intro">Turn your lecture PDFs into bite-sized flashcards and quizzes.<br className="wide-only"/> A little practice makes a lot stick.</p>
+            <h1 id="headline">Stay curious.<br/><em>Make it stick.<svg viewBox="0 0 430 18" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12Q181 0 422 9M88 16Q253 9 387 13" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"/></svg></em></h1>
+            <p className="intro">Turn your lecture PDFs into bite-sized flashcards and quizzes.<br className="wide-only"/> Build what you know, one question at a time.</p>
             <a className="button hero-cta" href="#study-demo"><Icon name="cards"/>Try the study demo</a>
           </div>
           <div className="hand-note" aria-hidden="true">give it a flip!<svg viewBox="0 0 96 83"><path d="M7 4c-5 21 7 42 27 39 19-5 7-23-5-14-17 16 8 37 45 38m-10-9 13 9-13 8" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
@@ -151,7 +151,7 @@ function App() {
       <div className="step-grid">{steps.map(step => <article className="step" key={step.title}><Icon name={step.icon} size={32}/><h3>{step.title}</h3><p>{step.copy}</p></article>)}</div>
     </section>
     <section id="faq" className="faq content-wrap"><h2>A few <em>questions.</em></h2><div>{faqs.map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div></section>
-    <footer><a className="brand" href="#top"><BrandMark/>Recall Club<span>.</span></a><a className="back-top" href="#top">Back to top</a></footer>
+    <footer><a className="brand" href="#top"><BrandMark/>WaniKnow<span>?</span></a><a className="back-top" href="#top">Back to top</a></footer>
   </>
 }
 

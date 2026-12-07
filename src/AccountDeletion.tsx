@@ -33,9 +33,9 @@ export function DeleteAccount() {
     try { await startGoogleSignIn('/settings?delete=review', true) }
     catch { setBusy(false); setMessage('Could not start Google sign-in. Check your connection and retry.') }
   }
-  if (!review) return <div><button className="danger" onClick={() => setReview(true)}>Delete Recall Club account</button></div>
+  if (!review) return <div><button className="danger" onClick={() => setReview(true)}>Delete WaniKnow? account</button></div>
   return <section className="stack" aria-labelledby="delete-account-title">
-    <h3 id="delete-account-title">Permanently delete your Recall Club account?</h3>
+    <h3 id="delete-account-title">Permanently delete your WaniKnow? account?</h3>
     <p>This deletes your folders, decks, cards, study progress, completed quizzes, and saved answers from Supabase. It also clears unfinished quizzes and unsynced work in this browser. You can export a backup above first.</p>
     <p>Your Google account and any JSON files you already downloaded are yours to keep.</p>
     <div className="actions">
@@ -72,7 +72,7 @@ export function AccountCleanup({owner}: {owner: string}) {
     return () => { active = false }
   }, [attempt, owner])
   return <main className="work-main"><section className="panel stack"><h1>Account deleted</h1>
-    {done ? <><p>Your Recall Club account was deleted and this browser’s study data was cleared.</p><a href="/">Return home</a></>
+    {done ? <><p>Your WaniKnow? account was deleted and this browser’s study data was cleared.</p><a href="/">Return home</a></>
       : error ? <><p role="alert">Your account was deleted. Browser cleanup still needs to finish. {error}</p><div><button className="button" onClick={() => { setError(''); setAttempt(n => n + 1) }}>Retry cleanup</button></div></>
       : <p role="status">Clearing this browser’s study data and session…</p>}
   </section></main>

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { BrandMark, StarPal } from './Artwork'
 import { navigate } from './navigation'
 import { supabase } from './utils/supabase'
@@ -76,7 +76,7 @@ export function OwnerGate({ path, children }: { path: string, children: (ownerId
       }
       if (error) setMessage('Could not verify workspace access. Check your connection and the Supabase auth setup.')
       else if (data === true) { setMessage(''); setVerified(userId!) }
-      else setMessage('This Google account does not have access to Recall Club.')
+      else setMessage('This Google account is not approved for WaniKnow? access.')
     }
     void verify()
     return () => { active = false }
@@ -108,7 +108,7 @@ export function OwnerGate({ path, children }: { path: string, children: (ownerId
   const checking = userId === undefined || (!!userId && !message)
   return <main className="login-page">
     <header className="top-bar"><div className="header-content">
-      <a className="brand" href="/" aria-label="Recall Club home"><BrandMark/>Recall Club<span>.</span></a>
+      <a className="brand" href="/" aria-label="WaniKnow? home"><BrandMark/>WaniKnow<span>?</span></a>
     </div></header>
     <section className="login-card" aria-labelledby="login-title">
       <div className="login-art" aria-hidden="true"><StarPal/></div>

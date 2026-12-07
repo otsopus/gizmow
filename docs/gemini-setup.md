@@ -1,10 +1,10 @@
-# Set up Gemini for Recall Club
+# Set up Gemini for WaniKnow?
 
 Gemini runs inside the Supabase `generate-cards` Edge Function. The browser extracts the PDF locally and sends selected text with its physical page number using the owner's Supabase session.
 
 ## 1. Create the Google key
 
-Open Google AI Studio, choose **Create API key**, and select or import the Google Cloud project you want Recall Club to use. Copy the key into a password manager. Keep billing disabled for the project's free-only setup. [Google AI Studio keys](https://aistudio.google.com/apikey) · [Google key setup](https://ai.google.dev/gemini-api/docs/api-key)
+Open Google AI Studio, choose **Create API key**, and select or import the Google Cloud project you want WaniKnow? to use. Copy the key into a password manager. Keep billing disabled for the project's free-only setup. [Google AI Studio keys](https://aistudio.google.com/apikey) · [Google key setup](https://ai.google.dev/gemini-api/docs/api-key)
 
 ## 2. Check model access
 

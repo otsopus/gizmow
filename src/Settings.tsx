@@ -65,7 +65,7 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
       const text = await downloadBackup()
       if (!active.current) return
       const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-      const name = 'recall-club-' + new Date().toISOString().slice(0, 10) + '.json'
+      const name = 'waniknow-' + new Date().toISOString().slice(0, 10) + '.json'
       setPrepared({url, name})
       const link = document.createElement('a')
       link.href = url; link.download = name
