@@ -282,7 +282,7 @@ Implement one feature at a time and ask the owner before starting each subsequen
 5. **Wrong-choice suggestions** — implemented owner-authenticated Gemini suggestions in the card editor. The owner previews three candidates, applies them to the draft, and saves explicitly.
 6. **Study progress sync** — implemented owner-scoped review timestamps and difficult flags, an IndexedDB queue for offline changes, and replay deduplication. Apply the migration and run the [two-device checks](docs/library-setup.md#verify-study-sync).
 7. **Quiz history sync** — implemented immutable completed attempts, server scoring, and account-scoped offline submission replay. Apply the migration and use the [two-device quiz verification steps](docs/library-setup.md#verify-completed-quiz-sync).
-8. **Cloud backup and restore** — export a consistent snapshot and import validated copies atomically.
+8. **Cloud backup and restore** — implemented a device JSON download from a synchronized cloud snapshot and transactional restore as separate copies. Follow the [backup setup and verification guide](docs/library-setup.md#activate-cloud-backup-and-restore).
 9. **Account deletion** — confirm recent authentication and remove owned server data and local state.
 
 | Order | Deliverable | Exit condition |

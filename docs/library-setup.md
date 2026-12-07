@@ -20,3 +20,12 @@ Existing browser progress is queued once on the first visit after upgrade. Signi
 2. Start an exam on the first device. Answer one question, leave another unanswered, and disconnect before submitting. The result should open immediately with a pending submission. Reconnect and wait for the pending count to clear.
 3. Open the same deck on a second signed-in device, refresh the library, and open **Quiz history**. Check the score, question order, displayed choices, and selected answers. Refresh again and confirm the attempt appears once.
 4. Edit or delete an original card, then reopen the result. The saved result should still show the question as it appeared during the quiz. **Retry incorrect** uses surviving quiz-ready cards and links the new result to the previous attempt. Deleting the whole deck removes its history.
+## Activate cloud backup and restore
+
+Apply the [library backup migration](../supabase/migrations/20261207000500_library_backup.sql) in the Supabase SQL Editor after the quiz history migration. Run or deploy the updated frontend.
+
+In **Settings → Library backup**, select **Export JSON backup** while connected. Recall Club syncs pending reviews and quiz submissions from this browser and downloads a point-in-time copy of the cloud library. Check the browser's Downloads location for `recall-club-YYYY-MM-DD.json`. On an iPad, use the Files app to open that location. If the automatic download does not start, select the download link in Settings. Before exporting, reconnect any other device that still has unsynced work.
+
+To restore, choose **Import JSON backup** and select the downloaded file. Each folder, deck, card, and completed quiz gets a new ID. If a restore is interrupted, retry the same file in the same browser and owner account. Once a restore is confirmed, importing the file again creates another set of copies.
+
+Verify the restored copy by opening a deck and checking its card wording, source pages, difficult flags, review times, and quiz history. For a partially generated deck, reselect the original PDF when you want to resume. Keep the PDF separately. The JSON file contains study content in plain text.
