@@ -60,13 +60,14 @@ export function validateVisualCards(raw: unknown, page: number, source: string) 
       throw new GenerationError(422, 'A card has invalid source evidence.')
     }
     const fact = phrase(card.fact), quote = phrase(card.evidence.quote), location = phrase(card.evidence.location)
-    if (card.evidence.basis === 'text' && !normalized.includes(quote)) {
-      throw new GenerationError(422, 'A text-based card could not be traced to the submitted page.')
-    }
+    // This path also submits the page image. A missing text match can come from
+    // extraction order or a mislabeled image quote; keep it pending source review
+    // rather than rejecting the entire page. Preserve the model's claimed basis.
+    const needsReview = card.evidence.basis === 'visual' || !normalized.includes(quote)
     const prompt = phrase(card.prompt), answer = phrase(card.answer)
     return {
       prompt, answer, wrong: validateWrongChoices(card.wrong, answer),
-      needs_review: card.evidence.basis === 'visual',
+      needs_review: needsReview,
       source_evidence: { fact, quote, location, basis: card.evidence.basis },
     }
   })
