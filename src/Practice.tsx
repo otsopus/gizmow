@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { beginQuiz, displayTime, eligible, retryCards, score, shuffled, type Attempt, type Deck, type Quiz } from './model'
 import { navigate } from './navigation'
 import { editDeck, useWorkspace } from './workspaceState'
@@ -74,7 +74,7 @@ function QuizSetup({ deck }: { deck: Deck }) {
   }}><option value="all">All quiz-ready cards</option><option value="hard">Difficult cards only</option></select></label>
     <label>Question count ({cards.length} available)<input type="number" min="1" max={cards.length} required value={count} onChange={e => setCount(e.target.value)}/></label>
     <label>Quiz mode<select value={mode} onChange={e => setMode(e.target.value as Quiz['mode'])}><option value="feedback">Immediate feedback</option><option value="exam">Exam mode</option></select></label>
-    <p className="muted">{mode === 'exam' ? 'Revisit answers before submitting. Unanswered questions count as incorrect.' : 'Check each answer to lock it in and see the correction.'}</p>
+    <p className="muted">{mode === 'exam' ? 'Revisit answers before submitting. Unanswered questions count as incorrect.' : 'Choose an answer to see the correction, then continue automatically after two seconds.'}</p>
     {!cards.length && <p>No eligible cards in this group. Each question needs three reviewed wrong choices.</p>}
     <div><button className="button" disabled={invalid}>Start quiz</button></div>
   </form>
@@ -82,11 +82,10 @@ function QuizSetup({ deck }: { deck: Deck }) {
 function ActiveQuiz({ quiz }: { quiz: Quiz }) {
   const { saveDevice: save, finishQuiz } = useWorkspace()
   const [submitting, setSubmitting] = useState(false)
+  const [advanceFailed, setAdvanceFailed] = useState(false)
   const question = quiz.questions[quiz.index]
-  const [pick, setPick] = useState<string | null>(null)
   const feedback = quiz.mode === 'feedback'
   const locked = feedback && question.selected !== null
-  const current = feedback && !locked ? pick : question.selected
   const last = quiz.index === quiz.questions.length - 1
   function update(change: (q: Quiz) => void) {
     return save(s => {
@@ -95,23 +94,39 @@ function ActiveQuiz({ quiz }: { quiz: Quiz }) {
       change(draft)
     })
   }
-  function move(to: number) { if (update(q => { q.index = to })) setPick(null) }
+  function move(to: number) { return update(q => { q.index = to }) }
   async function finish() {
-    if (submitting) return
+    if (submitting) return false
     const left = quiz.questions.filter(q => q.selected === null).length
-    if (left && !confirm(`Submit with ${left} unanswered question(s)? They will count as incorrect.`)) return
+    if (left && !confirm(`Submit with ${left} unanswered question(s)? They will count as incorrect.`)) return false
     setSubmitting(true)
-    if (await finishQuiz(quiz.id)) navigate('/attempts/' + quiz.id, true)
-    else setSubmitting(false)
+    if (await finishQuiz(quiz.id)) {
+      navigate('/attempts/' + quiz.id, true)
+      return true
+    }
+    setSubmitting(false)
+    return false
   }
+  async function advance() {
+    setAdvanceFailed(false)
+    if (!(last ? await finish() : move(quiz.index + 1))) setAdvanceFailed(true)
+  }
+  const autoAdvance = useEffectEvent(advance)
+  useEffect(() => {
+    if (!locked) return
+    const timer = window.setTimeout(() => { void autoAdvance() }, 2000)
+    return () => window.clearTimeout(timer)
+  }, [locked, quiz.id, quiz.index])
   return <section className="panel stack" inert={submitting} aria-busy={submitting}><p className="eyeline">{modeName(quiz.mode)} · Question {quiz.index + 1} of {quiz.questions.length}</p><h2>{question.prompt}</h2>
-    <div className="stack choices">{question.choices.map(choice => <button className="secondary" aria-pressed={current === choice} disabled={locked}
+    <div className="stack choices">{question.choices.map(choice => <button className="secondary" aria-pressed={question.selected === choice} disabled={locked}
       data-result={locked ? choiceResult(choice, question.answer, question.selected) : undefined}
-      key={choice} onClick={() => feedback ? setPick(choice) : update(q => { q.questions[quiz.index].selected = choice })}>{choice}{locked && (question.answer === choice ? ' ✓' : question.selected === choice ? ' ✕' : '')}</button>)}</div>
+      key={choice} onClick={() => update(q => {
+        if (!feedback || q.questions[quiz.index].selected === null) q.questions[quiz.index].selected = choice
+      })}>{choice}{locked && (question.answer === choice ? ' ✓' : question.selected === choice ? ' ✕' : '')}</button>)}</div>
     {locked && <p role="status">{question.selected === question.answer ? 'Correct!' : 'Correct answer: ' + question.answer}</p>}
     <div className="actions">{!feedback && <button className="secondary" disabled={!quiz.index} onClick={() => move(quiz.index - 1)}>Previous</button>}
-      {feedback && !locked ? <button className="button" disabled={!pick} onClick={() => update(q => { q.questions[quiz.index].selected ??= pick })}>Check answer</button> :
-        last ? <button className="button" onClick={finish}>Submit quiz</button> : <button className="button" onClick={() => move(quiz.index + 1)}>Next question</button>}
+      {!feedback && (last ? <button className="button" onClick={finish}>Submit quiz</button> : <button className="button" onClick={() => move(quiz.index + 1)}>Next question</button>)}
+      {feedback && advanceFailed && <button className="button" onClick={advance}>Retry saving and continue</button>}
       <button className="text-action" onClick={() => {
         if (confirm('Discard this unfinished quiz?')) save(s => { s.quizzes = s.quizzes.filter(q => q.id !== quiz.id) })
       }}>Discard quiz</button></div>
