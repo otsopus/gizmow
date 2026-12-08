@@ -28,14 +28,16 @@ export function validateCards(raw: unknown, page: number, source: string) {
   })
 }
 export const visualSchema = {
-  type: 'ARRAY', maxItems: 40,
+  // Large bounded arrays expand Gemini's constrained-decoding state machine.
+  // Keep count limits in the prompt and validate them below instead.
+  type: 'ARRAY',
   items: {
     type: 'OBJECT',
     required: ['fact', 'prompt', 'answer', 'wrong', 'page', 'evidence'],
     properties: {
       fact: { type: 'STRING', description: 'One explicit source-supported fact, with its subject and relationship.' },
       prompt: { type: 'STRING' }, answer: { type: 'STRING' },
-      wrong: { type: 'ARRAY', items: { type: 'STRING' }, minItems: 3, maxItems: 3 },
+      wrong: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Exactly three distinct plausible incorrect answers.' },
       page: { type: 'INTEGER' },
       evidence: {
         type: 'OBJECT', required: ['basis', 'quote', 'location'],

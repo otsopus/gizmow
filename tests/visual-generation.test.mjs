@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { generate, validateVisualCards } from '../supabase/functions/generate-cards/gemini.ts'
+import { generate, validateVisualCards, visualSchema } from '../supabase/functions/generate-cards/gemini.ts'
 import { pageBatch, textBatches } from '../src/pdfBatches.ts'
 import { renderPage } from '../src/pdfPageImage.ts'
 import { eligible } from '../src/model.ts'
@@ -60,6 +60,16 @@ test('visual evidence is retained and requires review; text evidence must be an 
     { ...card, evidence: { ...card.evidence, basis: 'guessed' } },
     { ...card, wrong: [' cu ', 'Ag', 'Au'] },
   ]) assert.throws(() => validateVisualCards([broken], 20, text))
+})
+
+test('the API schema avoids array-state expansion while application limits stay enforced', () => {
+  assert.equal(visualSchema.maxItems, undefined)
+  assert.equal(visualSchema.items.properties.wrong.minItems, undefined)
+  assert.equal(visualSchema.items.properties.wrong.maxItems, undefined)
+  assert.throws(() => validateVisualCards(Array.from({ length: 41 }, () => card), 20, text), /invalid card list/)
+  for (const wrong of [['Ag', 'Au'], ['Ag', 'Au', 'Ni', 'Fe']]) {
+    assert.throws(() => validateVisualCards([{ ...card, wrong }], 20, text), /three wrong choices/)
+  }
 })
 
 test('one multimodal call returns both facts and cards and reports actual token usage', async (t) => {

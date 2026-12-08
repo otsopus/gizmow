@@ -51,3 +51,15 @@ The original PDF, extracted text, and rendered images remain transient and are n
 Images are rendered lazily, one page at a time, with a maximum 2,200-pixel long edge and a bounded JPEG payload. Very small or unclear labels can still be misread. Supplementary text is capped at 32,000 characters per page; the complete page image is still submitted. Rendering failures stop the page rather than silently discarding visual context. At most 40 cards are requested per page to bound the response; this does not guarantee exhaustive coverage of unusually dense pages. Source evidence makes review easier but is not proof of semantic correctness. Visual evidence cannot be validated with an exact extracted-text substring check, so those cards require review.
 
 Local checks do not establish live model accuracy. The hosted sample-page check in step 6 is required to assess the configured model's quality and actual quota usage.
+
+## Gemini rejects a request
+
+The original generic rejection message covered any non-quota HTTP failure from Google, including schema errors; it did not establish that the key was invalid. If text-only generation worked with the same key/model but visual generation fails, redeploy the latest `generate-cards` function. The visual response schema now leaves array-count limits to the prompt and application validation, avoiding constrained-decoding state expansion for a nested array of 40 cards. The app still enforces at most 40 cards and exactly three distinct wrong choices.
+
+This backend-only correction needs no additional migration or frontend rebuild:
+
+```powershell
+npx.cmd supabase functions deploy generate-cards --project-ref yiecnflyprgqdarjutew --no-verify-jwt
+```
+
+Then resume the existing import, reselecting the original PDF if prompted. Saved pages do not need regeneration. If it fails again, note the displayed `Gemini HTTP ...` code and guidance. The function response also contains `upstreamStatus`, `upstreamCode`, and a request ID. Function logs include only the upstream HTTP/status codes, without raw Google messages, API keys, project details, or lecture content. Avoid changing keys without an error that identifies a key/access issue.
