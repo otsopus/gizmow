@@ -1,6 +1,9 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import worker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { pageBatch, textBatches, type Batch } from './pdfBatches.ts'
+export type { Batch } from './pdfBatches.ts'
+export { renderPage } from './pdfPageImage.ts'
 GlobalWorkerOptions.workerSrc = worker
 
 export async function openPdf(file: File) {
@@ -20,27 +23,16 @@ export async function openPdf(file: File) {
   return { doc, fingerprint }
 }
 
-export type Batch = { page: number; text: string }
-export async function extract(doc: PDFDocumentProxy, pages: number[], cancelled = () => false) {
+export async function extract(doc: PDFDocumentProxy, pages: number[], cancelled = () => false, visual = false) {
   const batches: Batch[] = []
   for (const page of pages) {
     if (cancelled()) break
     const pdfPage = await doc.getPage(page)
     const content = await pdfPage.getTextContent()
-    let text = content.items.map((item) => 'str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '').join(
+    const text = content.items.map((item) => 'str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '').join(
       '',
     ).trim()
-    while (text) {
-      let cut = Math.min(text.length, 6000)
-      if (cut < text.length) {
-        const line = text.lastIndexOf('\n', cut)
-        const word = text.lastIndexOf(' ', cut)
-        if (line > 3000) cut = line
-        else if (word > 3000) cut = word
-      }
-      batches.push({ page, text: text.slice(0, cut).trim() })
-      text = text.slice(cut).trimStart()
-    }
+    batches.push(...(visual ? [pageBatch(page, text)] : textBatches(page, text)))
   }
   return batches
 }

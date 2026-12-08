@@ -7,9 +7,11 @@ import { navigate } from './navigation'
 import { SampleUpload } from './Upload'
 import { useWorkspace } from './workspaceState'
 import { supabase } from './utils/supabase'
+import { GenerationRequestError, runGeneration } from './generationRunner.ts'
 
 type Run = Extract<Deck['generation'], { kind: 'gemini' }>
-let transfer: { id: string; batches: Batch[] } | undefined
+type Source = { batches: Batch[]; file: File }
+let transfer: Source & { id: string } | undefined
 
 function Preview({ doc, page }: { doc: PDFDocumentProxy; page: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -115,7 +117,7 @@ function Selection({ doc, fingerprint, file }: { doc: PDFDocumentProxy; fingerpr
     setSelection(undefined)
     async function inspect() {
       const pages = parsePages(range, doc.numPages)
-      const batches = await (await import('./pdfSource')).extract(doc, pages, () => !active)
+      const batches = await (await import('./pdfSource')).extract(doc, pages, () => !active, true)
       if (active) setSelection({ range, pages, batches })
     }
     void inspect().catch((e) => {
@@ -130,13 +132,13 @@ function Selection({ doc, fingerprint, file }: { doc: PDFDocumentProxy; fingerpr
     const deck = makeDeck(title.trim(), folder || null)
     deck.filename = file.name
     deck.pages = selection.pages
-    deck.generation = { kind: 'gemini', fingerprint, total: selection.batches.length, completed: 0 }
+    deck.generation = { kind: 'gemini', fingerprint, total: selection.batches.length, completed: 0, inputVersion: 2 }
     if (
       await save((s) => {
         s.decks.push(deck)
       })
     ) {
-      transfer = { id: deck.id, batches: selection.batches }
+      transfer = { id: deck.id, batches: selection.batches, file }
       navigate('/decks/' + deck.id)
     }
   }
@@ -165,15 +167,17 @@ function Selection({ doc, fingerprint, file }: { doc: PDFDocumentProxy; fingerpr
           placeholder='1, 3-5'
         />
       </label>
+      <p className='muted'>Each selected page is sent as an image with its available text, including scanned pages.
+        Cards based on visual relationships need review before quizzes.</p>
       {error && <p role='alert'>{error}</p>}
       {selection && (
         <details open>
-          <summary>Inspect extracted text</summary>
+          <summary>Inspect supplementary text</summary>
           {selection.pages.map((n) => (
             <p key={n}>
               <b>Page {n}</b>
               {selection.batches.filter((b) => b.page === n).map((b) => b.text).join(' ') ||
-                'No selectable text. This page will be skipped.'}
+                'No selectable text. Gemini will read the page image.'}
             </p>
           ))}
         </details>
@@ -193,38 +197,63 @@ function Selection({ doc, fingerprint, file }: { doc: PDFDocumentProxy; fingerpr
 
 export function GeminiGeneration({ deck, run }: { deck: Deck; run: Run }) {
   const { refresh } = useWorkspace()
-  const [batches, setBatches] = useState<Batch[] | undefined>(() =>
-    transfer?.id === deck.id ? transfer.batches : undefined
+  const [source, setSource] = useState<Source | undefined>(() =>
+    transfer?.id === deck.id ? { batches: transfer.batches, file: transfer.file } : undefined
   )
   const [running, setRunning] = useState(false)
   const [message, setMessage] = useState('')
+  const [activity, setActivity] = useState('')
   const active = useRef(true), paused = useRef(false), busy = useRef(false)
+  const nextRequestAt = useRef(0), completed = useRef(run.completed)
+  const visual = run.inputVersion === 2
   async function generate(split = false) {
-    if (!batches || busy.current) return
+    if (!source || busy.current) return
     busy.current = true
     paused.current = false
     setRunning(true)
     setMessage('')
+    let doc: PDFDocumentProxy | undefined
+    const stopped = () => !active.current || paused.current
     try {
-      for (let index = run.completed; index < batches.length && active.current && !paused.current; index++) {
-        const { error } = await supabase!.functions.invoke('generate-cards', {
-          body: { deckId: deck.id, index, ...batches[index], split: split && index === run.completed },
-        })
-        if (error) {
-          let detail = 'Could not reach generation. Check the function deployment and your connection.'
-          if (error.context instanceof Response) {
-            detail = (await error.context.json().catch(() => ({}))).error || detail
-          }
-          throw Error(detail)
-        }
-        if (active.current) refresh()
+      const pdf = await import('./pdfSource')
+      if (visual) {
+        setActivity('Preparing PDF page images…')
+        doc = (await pdf.openPdf(source.file)).doc
       }
+      const start = Math.max(run.completed, completed.current)
+      let prepared: { index: number; image: Awaited<ReturnType<typeof pdf.renderPage>> } | undefined
+      await runGeneration({
+        start, total: source.batches.length, nextRequestAt, stopped,
+        status: (text) => { if (active.current) setActivity(text) },
+        saved: (index) => {
+          completed.current = index + 1
+          prepared = undefined
+          if (active.current) refresh()
+        },
+        send: async (index) => {
+          if (doc && prepared?.index !== index) prepared = { index, image: await pdf.renderPage(doc, source.batches[index].page) }
+          if (stopped()) throw new DOMException('Generation paused.', 'AbortError')
+          const { data, error } = await supabase!.functions.invoke('generate-cards', {
+            body: { deckId: deck.id, index, ...source.batches[index], split: split && index === start,
+              ...(visual ? { inputVersion: 2, fingerprint: run.fingerprint, image: prepared?.image } : {}) },
+          })
+          if (error) {
+            let detail: { error?: string; retryAfterSeconds?: number; dailyLimit?: boolean } = {}
+            const status = error.context instanceof Response ? error.context.status : 0
+            if (error.context instanceof Response) detail = await error.context.json().catch(() => ({}))
+            throw new GenerationRequestError(detail?.error || 'Could not reach generation. Check your connection and function deployment.', status, detail?.retryAfterSeconds, detail?.dailyLimit)
+          }
+          if (typeof data?.saved !== 'number') throw Error('Could not confirm this page was saved. Resume to check its status.')
+        },
+      })
     } catch (e) {
-      if (active.current) setMessage(e instanceof Error ? e.message : 'Generation interrupted.')
+      if (active.current && !stopped()) setMessage(e instanceof Error ? e.message : 'Generation interrupted.')
     } finally {
+      await doc?.destroy().catch(() => {})
       busy.current = false
       if (active.current) {
         setRunning(false)
+        setActivity('')
         refresh()
       }
     }
@@ -241,26 +270,28 @@ export function GeminiGeneration({ deck, run }: { deck: Deck; run: Run }) {
     }
   }, [deck.id])
   useEffect(() => {
-    if (run.completed === run.total) setBatches(undefined)
+    if (run.completed === run.total) setSource(undefined)
   }, [run.completed, run.total])
   async function restore(file?: File) {
     if (!file) return
-    setBatches(undefined)
+    setSource(undefined)
     setMessage('Checking PDF...')
     try {
       const { openPdf, extract } = await import('./pdfSource')
       const pdf = await openPdf(file)
       try {
         if (pdf.fingerprint !== run.fingerprint) throw Error('Choose the original PDF to resume this deck.')
-        const restored = await extract(pdf.doc, deck.pages)
+        const restored = await extract(pdf.doc, deck.pages, () => !active.current, visual)
         if (restored.length !== run.total) throw Error('The selected pages produced different batches.')
-        setBatches(restored)
-        setMessage('')
+        if (active.current) {
+          setSource({ batches: restored, file })
+          setMessage('')
+        }
       } finally {
         await pdf.doc.destroy()
       }
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Could not read PDF.')
+      if (active.current) setMessage(e instanceof Error ? e.message : 'Could not read PDF.')
     }
   }
   if (run.completed >= run.total) {
@@ -268,9 +299,10 @@ export function GeminiGeneration({ deck, run }: { deck: Deck; run: Run }) {
   }
   return (
     <section className='panel stack'>
-      <p role='status'>{run.completed} of {run.total} batches saved · {deck.cards.length} cards</p>
+      <p role='status'>{run.completed} of {run.total} {visual ? 'pages' : 'batches'} saved · {deck.cards.length} cards</p>
+      {running && <p role='status'>{activity}</p>}
       {message && <p role='alert'>{message}</p>}
-      {!batches && (
+      {!source && (
         <label>
           Reselect the original PDF to resume<input
             type='file'
@@ -279,7 +311,7 @@ export function GeminiGeneration({ deck, run }: { deck: Deck; run: Run }) {
           />
         </label>
       )}
-      {batches && (
+      {source && (
         <div className='actions'>
           {running
             ? (
@@ -288,7 +320,7 @@ export function GeminiGeneration({ deck, run }: { deck: Deck; run: Run }) {
                   paused.current = true
                 }}
               >
-                Pause after this batch
+                Pause after current page
               </button>
             )
             : (
@@ -299,9 +331,9 @@ export function GeminiGeneration({ deck, run }: { deck: Deck; run: Run }) {
                 >
                   Resume generation
                 </button>
-                <button className='secondary' onClick={() => void generate(true)}>
+                {!visual && <button className='secondary' onClick={() => void generate(true)}>
                   Retry batch in smaller parts
-                </button>
+                </button>}
               </>
             )}
         </div>

@@ -1,6 +1,6 @@
 # Set up Gemini for WaniKnow?
 
-Gemini runs inside the Supabase `generate-cards` Edge Function. The browser extracts the PDF locally and sends selected text with its physical page number using the owner's Supabase session.
+Gemini runs inside the Supabase `generate-cards` Edge Function. For new imports the browser renders each selected PDF page locally and sends its image, available text, and physical page number using the signed-in approved account's Supabase session. See [visual generation rollout](visual-generation.md) for the required migration, both function deployments, and the shared 10-request-per-minute budget. Older interrupted text-only imports remain resumable.
 
 ## 1. Create the Google key
 
@@ -33,9 +33,9 @@ For local function development, create the git-ignored `supabase/functions/.env.
 
 ## 4. Deploy generation
 
-1. In the hosted SQL Editor, apply the [generation migration](../supabase/migrations/20261207000200_generation.sql) after the owner-auth and library migrations. It adds batch leases, retry receipts, and the transaction that saves cards.
+1. In the hosted SQL Editor, apply the [generation migration](../supabase/migrations/20261207000200_generation.sql) after the owner-auth and library migrations. It adds batch leases, retry receipts, and the transaction that saves cards. Apply the remaining migrations in order through [visual generation](../supabase/migrations/20261208000200_visual_generation.sql), which also requires the intervening study, history, backup, and account migrations.
 2. From the repository root, sign in to the Supabase CLI with `npx supabase login`. Run `npx supabase functions deploy generate-cards --project-ref yiecnflyprgqdarjutew --no-verify-jwt`. The function forwards the caller's bearer token to the Supabase Data API, which verifies the JWT. The database checks owner identity and deck ownership before the function calls Gemini. [Supabase function authentication](https://supabase.com/docs/guides/functions/auth)
-3. Publish the updated frontend or run it locally with `npm run dev`. Open **Import lecture**, select your PDF and page range, inspect the extracted text, and choose **Generate cards with Gemini**. Leaving the deck stops subsequent requests. To continue after a reload, reselect the same PDF on the deck screen and choose **Resume generation**.
+3. Deploy `suggest-distractors` as described below so it shares the database request budget, then publish the updated frontend or run it locally with `npm run dev`. Open **Import lecture**, select your PDF and page range, inspect the page preview and supplementary text, and choose **Generate cards with Gemini**. Leaving the deck stops subsequent requests. To continue after a reload, reselect the same PDF on the deck screen and choose **Resume generation**. Cards based on visual interpretation require review in the editor before quizzes.
 
 ## 5. Verify the hosted integration
 
