@@ -5,6 +5,7 @@ import { type Deck, parsePages } from './model'
 import { makeDeck } from './samples'
 import { navigate } from './navigation'
 import { SampleUpload } from './Upload'
+import { PageNavigation } from './PageNavigation'
 import { useWorkspace } from './workspaceState'
 import { supabase } from './utils/supabase'
 import { GenerationRequestError, runGeneration } from './generationRunner.ts'
@@ -154,12 +155,7 @@ function Selection({ doc, fingerprint, file }: { doc: PDFDocumentProxy; fingerpr
         </select>
       </label>
       <Preview doc={doc} page={page} />
-      <div className='actions'>
-        <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous page</button>Page {page} of
-        {' '}
-        {doc.numPages}
-        <button disabled={page === doc.numPages} onClick={() => setPage(page + 1)}>Next page</button>
-      </div>
+      <PageNavigation page={page} total={doc.numPages} onPageChange={setPage} />
       <label>
         Pages to send to Gemini<input
           value={range}
@@ -175,7 +171,7 @@ function Selection({ doc, fingerprint, file }: { doc: PDFDocumentProxy; fingerpr
           <summary>Inspect supplementary text</summary>
           {selection.pages.map((n) => (
             <p key={n}>
-              <b>Page {n}</b>
+              <b>Page {n}:</b>{' '}
               {selection.batches.filter((b) => b.page === n).map((b) => b.text).join(' ') ||
                 'No selectable text. Gemini will read the page image.'}
             </p>

@@ -3,6 +3,7 @@ import { parsePages, type Deck } from './model'
 import { lectures, makeDeck, sampleCards } from './samples'
 import { navigate } from './navigation'
 import { useDeckSave, useWorkspace } from './workspaceState'
+import { PageNavigation } from './PageNavigation'
 
 export function SampleUpload() {
   const { data, save } = useWorkspace()
@@ -43,11 +44,11 @@ export function SampleUpload() {
     </section><section className="panel stack"><h2>Sample preview</h2>
       <article className="paper lecture-paper"><div className="paper-tape"/><span className="file-meta">PAGE {preview} / {sample.pages.length}</span><h3>{page.title}</h3>
         <p>{page.terms.map(t => t[1]).join(' ') || 'Diagram page · no selectable text'}</p></article>
-      <div className="actions"><button type="button" className="secondary" disabled={preview === 1} onClick={() => setPreview(preview - 1)}>Previous page</button><button type="button" className="secondary" disabled={preview === sample.pages.length} onClick={() => setPreview(preview + 1)}>Next page</button></div>
+      <PageNavigation page={preview} total={sample.pages.length} onPageChange={setPreview} />
     </section></div>
     <section className="panel stack"><h2>Selected pages</h2><label>Page numbers or ranges<input value={range} onChange={e => setRange(e.target.value)} aria-invalid={!!rangeError}/></label>
       {rangeError && <p role="alert">{rangeError}</p>}
-      <details open><summary>Inspect sample text</summary>{pages.map(n => <p className="excerpt" key={n}><b>Page {n}</b> {sample.pages[n - 1].terms.map(t => t[1]).join(' ') || 'No selectable text. This page will be skipped.'}</p>)}</details>
+      <details open><summary>Inspect sample text</summary>{pages.map(n => <p className="excerpt" key={n}><b>Page {n}:</b> {sample.pages[n - 1].terms.map(t => t[1]).join(' ') || 'No selectable text. This page will be skipped.'}</p>)}</details>
       {!usable.length && !rangeError && <p role="alert">Select a page containing text to generate cards.</p>}
       <div><button className="button" disabled={!usable.length || !title.trim() || !!fileError}>Generate sample deck</button></div>
     </section></form></>
