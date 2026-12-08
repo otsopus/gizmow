@@ -1,5 +1,5 @@
 export type Batch = { page: number; text: string }
-export const PAGE_TEXT_LIMIT = 32000
+const PAGE_TEXT_LIMIT = 32000
 
 // Keep the original chunking stable so interrupted text-only imports can resume.
 export function textBatches(page: number, source: string): Batch[] {

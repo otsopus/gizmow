@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { beginQuiz, eligible, parsePages, retryCards, reviewed, score } from '../src/model.ts'
-import { seed, sampleCards, lectures } from '../src/samples.ts'
+import { seed } from './fixtures/workspace.ts'
+import { sampleCards, lectures } from '../src/samples.ts'
 import { exportBackup, importBackup } from '../src/backup.ts'
 
 test('page ranges preserve physical order, remove duplicates, and reject invalid selections', () => {

@@ -19,8 +19,6 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
     return () => { active.current = false }
   }, [])
   useEffect(() => () => { if (prepared) URL.revokeObjectURL(prepared.url) }, [prepared])
-  const [checking, setChecking] = useState(false)
-  const [connection, setConnection] = useState('')
   const [legacy, setLegacy] = useState(() => !!localStorage.getItem('recall-workspace-v1') && !localStorage.getItem('recall-library-imported'))
   async function migrate() {
     setImporting(true)
@@ -43,21 +41,6 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
       }
     } catch { setMessage('Could not import the previous browser library.') }
     finally { setImporting(false) }
-  }
-  async function checkConnection() {
-    if (!supabase) {
-      setConnection('Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY and restart Vite.')
-      return
-    }
-    setChecking(true)
-    try {
-      const { error } = await supabase.storage.listBuckets()
-      setConnection(error ? `Connection check failed. ${error.message}` : 'Connected to Supabase Storage.')
-    } catch {
-      setConnection('Could not reach Supabase. Check your network and project URL.')
-    } finally {
-      setChecking(false)
-    }
   }
   async function download() {
     setExporting(true); setPrepared(null); setMessage('')
@@ -85,9 +68,6 @@ export function Settings({ theme, changeTheme }: ThemeProps) {
   }
   return <><a className="back" href="/library">← Library</a><h1>Settings<span>.</span></h1>
     <div className="stack"><section className="panel stack"><h2>Appearance</h2><label>Theme<select value={theme} onChange={e => changeTheme(e.target.value as Theme)}><option value="system">Device theme</option><option value="light">Light</option><option value="dark">Dark</option></select></label></section>
-      <section className="panel stack"><h2>Supabase connection</h2>
-        <div><button className="button" disabled={checking} onClick={checkConnection}>Check connection</button></div>
-        <p role="status">{checking ? 'Checking connection…' : connection}</p></section>
       <section className="panel stack"><h2>Library backup</h2><p>Download your cloud library as a JSON file on this device. Restoring a file adds separate copies to your library.</p><div><button className="button" disabled={exporting || importing} onClick={download}>Export JSON backup</button></div>
         {prepared && <a href={prepared.url} download={prepared.name}>Download {prepared.name}</a>}
         {legacy && <div><button className="secondary" disabled={importing || exporting} onClick={migrate}>Import previous browser library</button></div>}

@@ -1,7 +1,5 @@
-import type { CSSProperties } from 'react'
-
-export function Spark({ className = '', style }: { className?: string, style?: CSSProperties }) {
-  return <svg className={className} style={style} viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M20 1c2.8 13.7 5.3 16.2 19 19-13.7 2.8-16.2 5.3-19 19C17.2 25.3 14.7 22.8 1 20 14.7 17.2 17.2 14.7 20 1Z" fill="currentColor"/></svg>
+export function Spark({ className = '' }: { className?: string }) {
+  return <svg className={className} viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M20 1c2.8 13.7 5.3 16.2 19 19-13.7 2.8-16.2 5.3-19 19C17.2 25.3 14.7 22.8 1 20 14.7 17.2 17.2 14.7 20 1Z" fill="currentColor"/></svg>
 }
 
 export function BrandMark() {

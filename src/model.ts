@@ -34,6 +34,9 @@ export function uid() {
 export function newCard(prompt = '', answer = '', wrong = ['', '', ''], pages: number[] = []): Card {
   return { id: uid(), prompt, answer, wrong, pages, difficult: false, firstReview: null, lastReview: null, needsReview: false }
 }
+export function makeDeck(title: string, folder: string | null): Deck {
+  return { id: uid(), title, folder, filename: '', pages: [], cards: [], generation: null }
+}
 export function validChoices(answer: string, wrong: string[]) {
   const words = [answer, ...wrong].map(word => word.trim().toLowerCase())
   return words.length === 4 && words.every(Boolean) && new Set(words).size === 4
