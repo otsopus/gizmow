@@ -1,4 +1,4 @@
-export const REQUEST_INTERVAL_MS = 6000
+const REQUEST_INTERVAL_MS = 6000
 
 export class GenerationRequestError extends Error {
   status: number
@@ -12,7 +12,7 @@ export class GenerationRequestError extends Error {
   }
 }
 
-export async function waitForGeneration(ms: number, stopped: () => boolean) {
+async function waitForGeneration(ms: number, stopped: () => boolean) {
   const until = Date.now() + ms
   while (!stopped() && Date.now() < until) {
     await new Promise(resolve => setTimeout(resolve, Math.min(250, until - Date.now())))

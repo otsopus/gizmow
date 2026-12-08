@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { displayTime, lastStudy, reviewed, uid } from './model'
-import { makeDeck } from './samples'
+import { displayTime, lastStudy, makeDeck, reviewed, uid } from './model'
 import { navigate } from './navigation'
 import { useWorkspace } from './workspaceState'
 

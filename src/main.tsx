@@ -10,7 +10,7 @@ import './styles.css'
 
 const Workspace = lazy(() => import('./Workspace').then(module => ({ default: module.Workspace })))
 
-type IconName = 'cards' | 'book' | 'file' | 'flip' | 'next' | 'previous' | 'sun' | 'moon' | 'pen' | 'layers' | 'menu' | 'close'
+type IconName = 'cards' | 'book' | 'file' | 'flip' | 'next' | 'previous' | 'sun' | 'moon' | 'pen' | 'menu' | 'close'
 function Icon({ name, size = 20 }: { name: IconName, size?: number }) {
   const paths: Record<IconName, React.ReactNode> = {
     cards: <><path d="m4 7-2 12 13 2"/><rect x="7" y="3" width="14" height="15" rx="2"/><path d="m14 7 .9 2.6 2.6.9-2.6 1L14 14l-1-2.5-2.5-1 2.5-.9Z"/></>,
@@ -21,7 +21,6 @@ function Icon({ name, size = 20 }: { name: IconName, size?: number }) {
     sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></>,
     moon: <path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/>,
     pen: <><path d="m4 16 12-12q2-2 4 0t0 4L8 20l-5 1Z"/><path d="m14 6 4 4"/></>,
-    layers: <><path d="m2 8 10-5 10 5-10 5Z"/><path d="m2 12 10 5 10-5m-20 9"/></>,
     menu: <path d="M3 7h18M3 12h18M3 17h18"/>, close: <path d="m5 5 14 14M19 5 5 19"/>
   }
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>

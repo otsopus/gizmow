@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { seed } from '../src/samples.ts'
+import { seed } from './fixtures/workspace.ts'
 import { emptyWorkspace, libraryChanges, mergeSnapshot, workspaceSnapshot } from '../src/librarySync.ts'
 
 test('cloud round trip preserves deck content, order and sources, and keeps reviews on their device', () => {

@@ -5,7 +5,7 @@ import { prepareBackup, restoreBackup } from '../src/cloudBackup.ts'
 import { exportBackup } from '../src/backup.ts'
 import { beginQuiz, uid } from '../src/model.ts'
 import { workspaceSnapshot } from '../src/librarySync.ts'
-import { seed } from '../src/samples.ts'
+import { seed } from './fixtures/workspace.ts'
 import { acknowledge, addEvent, listEvents, openOutbox } from '../src/studyProgress.ts'
 import { acknowledgeAttempts, listAttempts, queueAttempt } from '../src/quizHistory.ts'
 

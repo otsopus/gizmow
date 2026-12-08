@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { eligible, newCard, reviewed, validChoices, type Card, type Deck } from './model'
 import { supabase } from './utils/supabase'
 import { navigate } from './navigation'
-import { SampleGeneration } from './Upload'
+import { SampleGeneration } from './SampleGeneration'
 import { GeminiGeneration } from './PdfImport'
 import { editDeck, useDeckSave, useWorkspace } from './workspaceState'
 

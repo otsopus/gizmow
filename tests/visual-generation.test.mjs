@@ -6,7 +6,7 @@ import { renderPage } from '../src/pdfPageImage.ts'
 import { eligible } from '../src/model.ts'
 import { exportBackup, importBackup } from '../src/backup.ts'
 import { emptyWorkspace, mergeSnapshot, workspaceSnapshot } from '../src/librarySync.ts'
-import { seed } from '../src/samples.ts'
+import { seed } from './fixtures/workspace.ts'
 
 const image = { mimeType: 'image/jpeg', data: '/9j/2Q==' }
 const text = 'Electrical conductivity: 1st Ag → 2nd Cu → 3rd Au'

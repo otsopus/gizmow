@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import 'fake-indexeddb/auto'
-import { seed } from '../src/samples.ts'
+import { seed } from './fixtures/workspace.ts'
 import { uid } from '../src/model.ts'
 import { mergeSnapshot, workspaceSnapshot } from '../src/librarySync.ts'
 import {

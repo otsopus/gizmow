@@ -12,10 +12,14 @@ Use the Supabase project `yiecnflyprgqdarjutew`. If private sign-in already work
 
 Apply the [approved accounts migration](../supabase/migrations/20261207000700_approved_google_accounts.sql) once in the Supabase SQL Editor after the existing migrations. It keeps the original Google address approved and updates the existing signup hook and session check. Keep the Before User Created hook enabled.
 
+After applying migrations in order through visual generation, run the entire [allowlist consolidation migration](../supabase/migrations/20261208000300_consolidate_google_allowlist.sql). It reuses `public.waniknow_approved_google_accounts` if present, merges addresses from `public.recall_approved_google_accounts`, redirects the existing signup hook and owner check, and drops the old table in one transaction. Fresh installations create the branded table automatically. Both lists' approved addresses are retained; remove any address you no longer want approved using the query below.
+
+An existing branded table must have a unique, non-null `email` column containing lowercase, trimmed addresses. Any additional required columns need defaults for migrated rows. Unexpected schema differences, invalid rows, or remaining dependencies stop the transaction; roll it back before correcting the issue and retrying. Keep the original migration files as deployment history. Apply the consolidation migration instead of dropping the old table manually. The hook stays configured as `public.recall_before_user_created`; the frontend continues calling `is_recall_owner`.
+
 To approve someone, replace the example address with their Google sign-in email and run this in the SQL Editor:
 
 ```sql
-insert into public.recall_approved_google_accounts (email)
+insert into public.waniknow_approved_google_accounts (email)
 values (lower(trim('friend@example.com')))
 on conflict (email) do nothing;
 ```
@@ -25,7 +29,7 @@ If your external Google OAuth app is in testing mode, add the address to its tes
 To revoke cloud access, run:
 
 ```sql
-delete from public.recall_approved_google_accounts
+delete from public.waniknow_approved_google_accounts
 where email = lower(trim('friend@example.com'));
 ```
 

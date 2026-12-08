@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { Batch } from './pdfSource'
-import { type Deck, parsePages } from './model'
-import { makeDeck } from './samples'
+import { type Deck, makeDeck, parsePages } from './model'
 import { navigate } from './navigation'
-import { SampleUpload } from './Upload'
 import { PageNavigation } from './PageNavigation'
 import { useWorkspace } from './workspaceState'
 import { supabase } from './utils/supabase'
@@ -48,7 +46,6 @@ function Preview({ doc, page }: { doc: PDFDocumentProxy; page: number }) {
 }
 
 export function Upload() {
-  const [sample, setSample] = useState(false)
   const [file, setFile] = useState<File>()
   const [pdf, setPdf] = useState<{ doc: PDFDocumentProxy; fingerprint: string }>()
   const [error, setError] = useState('')
@@ -67,14 +64,6 @@ export function Upload() {
       void doc?.destroy()
     }
   }, [file])
-  if (sample) {
-    return (
-      <>
-        <button className='secondary' onClick={() => setSample(false)}>Use my PDF</button>
-        <SampleUpload />
-      </>
-    )
-  }
   return (
     <>
       <a className='back' href='/library'>Library</a>
@@ -92,11 +81,6 @@ export function Upload() {
           />
         </label>
         {error && <p role='alert'>{error}</p>}
-        {!file && (
-          <div>
-            <button className='secondary' onClick={() => setSample(true)}>Try a sample lecture</button>
-          </div>
-        )}
         {file && !pdf && !error && <p role='status'>Opening PDF...</p>}
       </section>
       {pdf && file && <Selection doc={pdf.doc} fingerprint={pdf.fingerprint} file={file} />}

@@ -1,5 +1,7 @@
 # Activate the Supabase library
 
+For the source audit and database cleanup guidance, see [Supabase cleanup](#supabase-cleanup-audit-8-december-2026) below.
+
 1. Open the SQL Editor in the same Supabase project used for Google sign-in. Run the [library migration](../supabase/migrations/20261207000100_library.sql) once. It depends on the owner check installed for Feature 2.
 2. Apply the [study progress migration](../supabase/migrations/20261207000300_study_progress.sql) and then the [quiz history migration](../supabase/migrations/20261207000400_quiz_history.sql) in the same project. Open the updated app and sign in. A new cloud library starts empty. On a browser with an existing library, open **Settings → Library backup → Import previous browser library**. This copies missing folders and decks with their original IDs. Study progress syncs with the card. Completed quizzes sync with their original answers. Unfinished quizzes stay on that device.
 3. Create a folder, deck, and flashcard. Open the library on another signed-in device and choose **Refresh library**. Edit the card there, then return to the first device and verify the edit. Refreshes also run when the app regains focus.
@@ -45,3 +47,37 @@ Verify the restored copy by opening a deck and checking its card wording, source
 4. Open **Settings → Account → Delete WaniKnow? account**. To check the confirmation screen with your real library, select **Cancel**. Test the final confirmation in a disposable Supabase project configured for its own test Google owner. After five minutes, confirming should ask you to sign in again. Returning from Google opens the review screen and requires a new confirmation.
 
 Deleting the account removes its cloud library, study progress, quiz history and original answers. The browser used for deletion clears its session, cached library, unfinished quizzes and pending changes. Downloaded JSON backups remain in your files. To erase cached data on another device, clear this site's browser data there. Signing in again with the approved Google address creates a new account with an empty cloud library.
+
+## Supabase cleanup audit (8 December 2026)
+
+The app's tables are in use. The old `recall_approved_google_accounts` table can be removed by applying the [allowlist consolidation migration](../supabase/migrations/20261208000300_consolidate_google_allowlist.sql), which moves its addresses and authorization checks to `waniknow_approved_google_accounts` before dropping it. This audit traces the frontend, Edge Functions, and migrations; it does not inspect the live project's schema or deployed function versions. Extra objects created manually or by another app need separate inspection before removal.
+
+| Public table | Current purpose |
+| --- | --- |
+| `waniknow_approved_google_accounts` | Approved Google emails, checked by both the signup hook and every server-side owner authorization check after consolidation. |
+| `library_versions` | Serializes library writes and detects edits made on another device. |
+| `folders` | Course folders. |
+| `decks` | Deck metadata, selected pages, and generation progress. |
+| `cards` | Flashcards, source evidence, difficult flags, and review times. |
+| `generation_batches` | Generation leases, completed-batch receipts, and deduplication across retries. |
+| `applied_study_events` | Prevents duplicate application of offline study events and remembers deleted-card outcomes. |
+| `quiz_attempts` | Completed quizzes, frozen scores, and retry links. |
+| `quiz_answers` | Original questions, answer choices, and selections, including after a card is edited or deleted. |
+| `library_restores` | Prevents a retried or interrupted backup restore from creating duplicate copies. |
+| `gemini_request_budget` | Coordinates generation and suggestion requests across users, tabs, and function instances. |
+
+The allowlist is intentionally inaccessible directly to browser roles. Its RLS and revoked table permissions do not make it unused: the security-definer functions `recall_before_user_created` and `is_recall_owner` read it. Before consolidation those functions read `recall_approved_google_accounts`; afterward they read `waniknow_approved_google_accounts`. Their existing function names remain compatibility identifiers. To revoke one address, use the row-removal instructions in [Google sign-in setup](google-sign-in.md#manage-approved-accounts).
+
+Keep all three Edge Functions: `generate-cards`, `suggest-distractors`, and `delete-account`. All are called by current screens. Keep the existing authentication hook, policies, indexes, and migration files.
+
+Some SQL functions are used indirectly and must also stay:
+
+- `read_library_with_history` calls `read_library`; `export_library_snapshot` calls `read_library_with_history`.
+- `save_library_with_history` calls `save_library_with_progress`, which calls `save_library` and `apply_study_events`. The history wrapper also calls `submit_quiz_attempts`.
+- `claim_generation_v2` calls `claim_generation`, including for current visual imports. `claim_generation` is not obsolete merely because its name lacks `v2`.
+- Generation and suggestions use `reserve_gemini_request`, `cooldown_gemini_requests`, and `record_gemini_usage` through shared Edge Function code.
+- Backup restore and account deletion use `restore_library_backup` and `authorize_account_deletion` respectively.
+
+This app has no Supabase Storage uploads, downloads, or bucket references. PDFs stay on the device and selected page images are sent to the generation function; JSON backups download directly from the browser. The former Storage bucket connection checker has been removed. No bucket deletion is required by this cleanup. A bucket created solely for an abandoned prototype is a possible cleanup candidate only after confirming its contents and other consumers.
+
+The superseded sample-import screen and filename-only PDF picker have also been removed. The landing-page demo remains. Existing sample decks can still resume, and old JSON backups and text-only imports remain supported. The test library factory now lives under `tests/fixtures`, while `src/samples.ts` retains the data needed for old sample decks.
