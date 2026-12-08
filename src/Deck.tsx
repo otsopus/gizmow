@@ -6,6 +6,14 @@ import { SampleGeneration } from './Upload'
 import { GeminiGeneration } from './PdfImport'
 import { editDeck, useDeckSave, useWorkspace } from './workspaceState'
 
+function Evidence({ card }: { card: Card }) {
+  if (!card.evidence) return null
+  return <details><summary>Source evidence{card.evidence.basis === 'visual' ? ' (visual interpretation)' : ''}</summary>
+    <p>{card.evidence.fact}</p><blockquote>{card.evidence.quote}</blockquote>
+    <p className="muted">Page {card.pages.join(', ')} · {card.evidence.location}</p>
+  </details>
+}
+
 function CardEditor({ deck, initial, adding, close }: { deck: Deck, initial: Card, adding: boolean, close: () => void }) {
   const save = useDeckSave(deck.id)
   const [prompt, setPrompt] = useState(initial.prompt)
@@ -52,6 +60,7 @@ function CardEditor({ deck, initial, adding, close }: { deck: Deck, initial: Car
     version.current++
     setCandidates([])
   }}><h2>{adding ? 'Add flashcard' : 'Edit flashcard'}</h2>
+    <Evidence card={initial}/>
     <label>Prompt<textarea autoFocus required value={prompt} onChange={e => { setPrompt(e.target.value); setConfirmed(false) }}/></label>
     <label>Correct answer<input required value={answer} onChange={e => { setAnswer(e.target.value); setConfirmed(false) }}/></label>
     <fieldset className="stack"><legend>Wrong choices</legend><p className="muted">Add three distinct choices to use this card in quizzes.</p>
@@ -65,7 +74,7 @@ function CardEditor({ deck, initial, adding, close }: { deck: Deck, initial: Car
         }}>Use these three choices</button>
       </section>}
     </fieldset>
-    {review && <label className="check"><input type="checkbox" checked={confirmed} disabled={!validChoices(answer, wrong)} onChange={e => setConfirmed(e.target.checked)}/>I reviewed the choices for this wording</label>}
+    {review && <label className="check"><input type="checkbox" checked={confirmed} disabled={!validChoices(answer, wrong)} onChange={e => setConfirmed(e.target.checked)}/>{initial.evidence?.basis === 'visual' ? 'I checked the source interpretation and all answer choices' : 'I reviewed the choices for this wording'}</label>}
     {error && <p role="alert">{error}</p>}
     <div className="actions"><button className="button">Save card</button><button className="secondary" type="button" onClick={close}>Cancel</button></div>
   </form>
@@ -105,7 +114,7 @@ export function DeckScreen({ deck }: { deck: Deck }) {
     <div className="stack">{deck.cards.map((card, i) => editor && editor.card.id === card.id ?
       <CardEditor key={card.id} deck={deck} initial={editor.card} adding={false} close={close}/> :
       <article className="panel card-row" key={card.id}><div><small>Card {i + 1}{card.pages.length ? ' · p. ' + card.pages.join(', ') : ''}{card.difficult ? ' · Difficult' : ''}{!eligible(card) ? card.needsReview ? ' · Choices need review' : ' · Flashcard only' : ''}</small>
-        <h3>{card.prompt}</h3><p>{card.answer}</p></div><div className="actions">
+        <h3>{card.prompt}</h3><p>{card.answer}</p><Evidence card={card}/></div><div className="actions">
           <button className="secondary" onClick={() => setEditor({ card, adding: false })}>Edit</button>
           <button className="text-action" onClick={() => {
             if (confirm('Delete this flashcard and its study progress? Completed quizzes keep their original questions.')) save(s => {

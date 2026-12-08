@@ -6,6 +6,7 @@ type Reply = (status: number, data: object) => Response
 export async function handleRequest(
   req: Request,
   handle: (input: Record<string, unknown>, rpc: Rpc, reply: Reply) => Promise<Response>,
+  maxBodyBytes = 48000,
 ) {
   const origin = req.headers.get('origin')
   const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? 'http://localhost:5173').split(',').map((s) => s.trim())
@@ -45,7 +46,7 @@ export async function handleRequest(
     return res.json()
   }
   try {
-    if (Number(req.headers.get('content-length')) > 48000) {
+    if (Number(req.headers.get('content-length')) > maxBodyBytes) {
       throw new GenerationError(413, 'Request too large.')
     }
     const reader = req.body?.getReader()
@@ -56,7 +57,7 @@ export async function handleRequest(
       const { value, done } = await reader.read()
       if (done) break
       bytes += value.byteLength
-      if (bytes > 48000) {
+      if (bytes > maxBodyBytes) {
         await reader.cancel()
         throw new GenerationError(413, 'Batch too large.')
       }
@@ -74,7 +75,9 @@ export async function handleRequest(
     }
     return await handle(input, rpc, reply)
   } catch (err) {
-    if (err instanceof GenerationError) return reply(err.status, { error: err.message })
+    if (err instanceof GenerationError) return reply(err.status, {
+      error: err.message, retryAfterSeconds: err.retryAfterSeconds, dailyLimit: err.dailyLimit,
+    })
     if (err instanceof Error && ['TimeoutError', 'AbortError'].includes(err.name)) {
       return reply(504, { error: 'The request timed out. Please retry.' })
     }

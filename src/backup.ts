@@ -1,5 +1,5 @@
 import { uid, validChoices } from './model.ts'
-import type { Attempt, Card, Deck, Folder, Library, Question, Quiz } from './model'
+import type { Attempt, Card, Deck, Folder, Library, Question, Quiz, SourceEvidence } from './model'
 import { lectures } from './samples.ts'
 
 // Decode into fresh objects so only fields in the backup format are restored.
@@ -22,6 +22,13 @@ function date(v: unknown) {
 }
 function unique<T>(items: T[]) { return new Set(items).size === items.length ? items : fail() }
 function pages(v: unknown) { return unique(list(v).map(n => integer(n, 1, 100000))) }
+function evidence(v: unknown): SourceEvidence {
+  const e = obj(v)
+  if (e.basis !== 'text' && e.basis !== 'visual') return fail()
+  const value = { fact: str(e.fact), quote: str(e.quote), location: str(e.location), basis: e.basis }
+  if ([value.fact, value.quote, value.location].some(s => s.length > 2000)) return fail()
+  return value as SourceEvidence
+}
 function card(v: unknown): Card {
   const c = obj(v), wrong = list(c.wrong).map(s => str(s, true))
   if (wrong.length !== 3) fail()
@@ -29,7 +36,8 @@ function card(v: unknown): Card {
   const lastReview = c.lastReview === null ? null : date(c.lastReview)
   if (Boolean(firstReview) !== Boolean(lastReview) || (firstReview && lastReview && lastReview < firstReview)) fail()
   return { id: str(c.id), prompt: str(c.prompt), answer: str(c.answer), wrong, pages: pages(c.pages),
-    difficult: bool(c.difficult), firstReview, lastReview, needsReview: bool(c.needsReview) }
+    difficult: bool(c.difficult), firstReview, lastReview, needsReview: bool(c.needsReview),
+    ...(c.evidence == null ? {} : { evidence: evidence(c.evidence) }) }
 }
 function deck(v: unknown): Deck {
   const d = obj(v), refs = pages(d.pages), cards = list(d.cards).map(card)
@@ -41,6 +49,10 @@ function deck(v: unknown): Deck {
       const total = integer(g.total, 1, 100000)
       if (!refs.length || typeof g.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(g.fingerprint)) return fail()
       generation = { kind: 'gemini', fingerprint: g.fingerprint, total, completed: integer(g.completed, 0, total) }
+      if (g.inputVersion !== undefined) {
+        if (g.inputVersion !== 2 || total !== refs.length) return fail()
+        generation.inputVersion = 2
+      }
     } else {
       if (!sample || !refs.length || refs.some(n => n > sample.pages.length)) return fail()
       generation = { sample: sample.id, completed: integer(g.completed, 0, refs.length) }

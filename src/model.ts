@@ -1,3 +1,4 @@
+export type SourceEvidence = { fact: string; quote: string; location: string; basis: 'text' | 'visual' }
 export type Card = {
   id: string
   prompt: string
@@ -8,12 +9,13 @@ export type Card = {
   firstReview: string | null
   lastReview: string | null
   needsReview: boolean
+  evidence?: SourceEvidence
 }
 export type Folder = { id: string, name: string }
 export type Deck = {
   id: string, title: string, folder: string | null, filename: string,
   pages: number[], cards: Card[],
-  generation: { sample: string, completed: number } | { kind: 'gemini', fingerprint: string, total: number, completed: number } | null
+  generation: { sample: string, completed: number } | { kind: 'gemini', fingerprint: string, total: number, completed: number, inputVersion?: 2 } | null
 }
 export type Question = {
   cardId: string, prompt: string, answer: string, choices: string[], selected: string | null

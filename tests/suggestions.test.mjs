@@ -25,6 +25,9 @@ test('suggestions require the owner and return validated candidates without savi
       assert.equal(init.headers.Authorization, 'Bearer test')
       return Response.json(owner)
     }
+    if (url === settings.SUPABASE_URL + '/rest/v1/rpc/reserve_gemini_request') return Response.json({ wait_seconds: 0 })
+    if (url === settings.SUPABASE_URL + '/rest/v1/rpc/record_gemini_usage' ||
+      url === settings.SUPABASE_URL + '/rest/v1/rpc/cooldown_gemini_requests') return Response.json(null)
     assert.match(url, /^https:\/\/generativelanguage\.googleapis\.com\//)
     calls++
     assert.equal(init.headers['x-goog-api-key'], 'test')
