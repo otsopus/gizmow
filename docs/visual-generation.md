@@ -1,6 +1,6 @@
 # Enable visual PDF card generation
 
-New imports send one rendered JPEG plus the available text for each selected page. Gemini identifies facts and generates their cards in the same request, using columns, bullet nesting, arrows, and formulas as context. Scanned pages are included. Cards whose evidence depends on visual interpretation start with `needs_review=true`; open **Edit**, check the source and choices, confirm the review, and save before using them in quizzes.
+New imports send one rendered JPEG plus the available text for each selected page. Gemini identifies facts and generates their cards in the same request, using columns, bullet nesting, arrows, and formulas as context. Scanned pages are included. Cards whose evidence depends on visual interpretation, or whose claimed text quote cannot be matched to extracted text, start with `needs_review=true`; open **Edit**, check the source and choices, confirm the review, and save before using them in quizzes.
 
 ## Manual rollout
 
@@ -45,6 +45,8 @@ Counters roll over on the first reservation after Pacific midnight. They are app
 ## Compatibility and limits
 
 New imports store `inputVersion: 2` in generation metadata and keep one batch per selected page, even without selectable text. Interrupted older imports resume with their original text-only chunking and validation. Reimport an older deck's PDF as a new deck to use visual understanding; existing cards are not regenerated automatically.
+
+For image-backed imports, an unmatched text quote no longer rejects the entire page with “A text-based card could not be traced to the submitted page.” The card keeps its original claimed evidence and is saved with `needs_review=true`, just like visual interpretations. This is pending human verification, not an automatic confirmation that the quote or fact is supported. Other cards from the page save normally, and generation continues without an additional Gemini call. Invalid page references, missing evidence, and invalid choices still reject the batch. Deploy the updated `generate-cards` function to enable this recovery for existing imports, then resume with the original PDF; no database migration is needed. Publish the rebuilt frontend for clearer source-review labels and confirmation wording.
 
 The original PDF, extracted text, and rendered images remain transient and are not uploaded to Supabase Storage or retained in the library. Short supporting quotes, a source fact, page locations, and the source page number are retained with cards and included in backups. Gemini receives the selected page images and text using the existing server-side key; document instructions are treated as untrusted source material. Free-tier processing follows Google's applicable terms.
 

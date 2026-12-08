@@ -8,6 +8,7 @@ test('visual generation validates payloads, authorizes before Gemini, saves evid
   t.after(() => { delete globalThis.Deno })
   await import('../supabase/functions/generate-cards/index.ts')
   let denied = false, saved, digest, replay = false, daily = false, googleCalls = 0, claims = 0, releases = 0
+  let evidenceBasis = 'visual'
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     const body = JSON.parse(init.body)
     if (url.endsWith('/claim_generation_v2')) {
@@ -33,7 +34,7 @@ test('visual generation validates payloads, authorizes before Gemini, saves evid
     return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify([{
       fact: 'Anhydrous sodium carbonate is soda ash.', prompt: 'What is anhydrous sodium carbonate called?',
       answer: 'Soda ash', wrong: ['Baking soda', 'Washing soda', 'Caustic soda'], page: 4,
-      evidence: { basis: 'visual', quote: 'Anhydrous → soda ash', location: 'Carbonate heading, first bullet' },
+      evidence: { basis: evidenceBasis, quote: 'Anhydrous → soda ash', location: 'Carbonate heading, first bullet' },
     }]) }] } }] })
   })
   // Larger than the old 48k text limit, while still within the image request limit.
@@ -59,10 +60,19 @@ test('visual generation validates payloads, authorizes before Gemini, saves evid
   replay = true
   assert.equal((await request({ ...input, image: { ...input.image, data: '/9j/2Q==' } })).status, 200)
   assert.equal(googleCalls, 1)
-  replay = false; daily = true
+  replay = false; evidenceBasis = 'text'
+  const recovered = await request({ ...input, index: 1 })
+  assert.equal(recovered.status, 200)
+  assert.equal((await recovered.json()).saved, 1)
+  assert.equal(saved[0].needs_review, true)
+  assert.equal(saved[0].source_evidence.basis, 'text')
+  assert.equal(saved[0].source_evidence.quote, 'Anhydrous → soda ash')
+  assert.equal(googleCalls, 2)
+  assert.equal(releases, 0)
+  daily = true
   const limited = await request(input)
   assert.equal(limited.status, 429)
   assert.equal((await limited.json()).dailyLimit, true)
-  assert.equal(googleCalls, 1)
+  assert.equal(googleCalls, 2)
   assert.equal(releases, 1)
 })

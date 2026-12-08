@@ -11,6 +11,7 @@ function Evidence({ card }: { card: Card }) {
   return <details><summary>Source evidence{card.evidence.basis === 'visual' ? ' (visual interpretation)' : ''}</summary>
     <p>{card.evidence.fact}</p><blockquote>{card.evidence.quote}</blockquote>
     <p className="muted">Page {card.pages.join(', ')} · {card.evidence.location}</p>
+    {card.needsReview && <p className="notice">Check this card's source, answer, and choices against the original PDF before using it in quizzes.</p>}
   </details>
 }
 
@@ -74,7 +75,7 @@ function CardEditor({ deck, initial, adding, close }: { deck: Deck, initial: Car
         }}>Use these three choices</button>
       </section>}
     </fieldset>
-    {review && <label className="check"><input type="checkbox" checked={confirmed} disabled={!validChoices(answer, wrong)} onChange={e => setConfirmed(e.target.checked)}/>{initial.evidence?.basis === 'visual' ? 'I checked the source interpretation and all answer choices' : 'I reviewed the choices for this wording'}</label>}
+    {review && <label className="check"><input type="checkbox" checked={confirmed} disabled={!validChoices(answer, wrong)} onChange={e => setConfirmed(e.target.checked)}/>{initial.evidence ? 'I checked the source interpretation and all answer choices' : 'I reviewed the choices for this wording'}</label>}
     {error && <p role="alert">{error}</p>}
     <div className="actions"><button className="button">Save card</button><button className="secondary" type="button" onClick={close}>Cancel</button></div>
   </form>
@@ -113,7 +114,7 @@ export function DeckScreen({ deck }: { deck: Deck }) {
     {!deck.cards.length && <p className="empty">Add your first flashcard to start studying.</p>}
     <div className="stack">{deck.cards.map((card, i) => editor && editor.card.id === card.id ?
       <CardEditor key={card.id} deck={deck} initial={editor.card} adding={false} close={close}/> :
-      <article className="panel card-row" key={card.id}><div><small>Card {i + 1}{card.pages.length ? ' · p. ' + card.pages.join(', ') : ''}{card.difficult ? ' · Difficult' : ''}{!eligible(card) ? card.needsReview ? ' · Choices need review' : ' · Flashcard only' : ''}</small>
+      <article className="panel card-row" key={card.id}><div><small>Card {i + 1}{card.pages.length ? ' · p. ' + card.pages.join(', ') : ''}{card.difficult ? ' · Difficult' : ''}{!eligible(card) ? card.needsReview ? card.evidence ? ' · Source and choices need review' : ' · Choices need review' : ' · Flashcard only' : ''}</small>
         <h3>{card.prompt}</h3><p>{card.answer}</p><Evidence card={card}/></div><div className="actions">
           <button className="secondary" onClick={() => setEditor({ card, adding: false })}>Edit</button>
           <button className="text-action" onClick={() => {

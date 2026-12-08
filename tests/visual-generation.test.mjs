@@ -46,7 +46,7 @@ test('page image rendering limits resolution and releases canvas memory on succe
   assert.equal(canvas.height, 0)
 })
 
-test('visual evidence is retained and requires review; text evidence must be an exact quote', () => {
+test('visual evidence is retained and requires review; matching text evidence is quiz-ready', () => {
   const [saved] = validateVisualCards([card], 20, '')
   assert.equal(saved.needs_review, true)
   assert.equal(saved.source_evidence.fact, card.fact)
@@ -55,11 +55,27 @@ test('visual evidence is retained and requires review; text evidence must be an 
   assert.equal(validateVisualCards([explicit], 20, text)[0].needs_review, false)
   for (const broken of [
     { ...card, page: 4 }, { ...card, fact: '' }, { ...card, evidence: null },
-    { ...explicit, evidence: { ...explicit.evidence, quote: 'Invented fact' } },
+    { ...explicit, evidence: { ...explicit.evidence, quote: '' } },
     { ...card, evidence: { ...card.evidence, location: '' } },
     { ...card, evidence: { ...card.evidence, basis: 'guessed' } },
     { ...card, wrong: [' cu ', 'Ag', 'Au'] },
   ]) assert.throws(() => validateVisualCards([broken], 20, text))
+})
+
+test('unmatched text quotes do not block a visual page and remain excluded from quizzes until review', () => {
+  const matched = { ...card, evidence: { ...card.evidence, basis: 'text', quote: text } }
+  const unmatched = { ...card, evidence: { ...card.evidence, basis: 'text', quote: 'A quote missing from extracted text' } }
+  const originals = structuredClone([matched, unmatched, card])
+  const saved = validateVisualCards([matched, unmatched, card], 20, text)
+  assert.equal(saved.length, 3)
+  assert.deepEqual(saved.map(c => c.needs_review), [false, true, true])
+  assert.deepEqual(saved[1].source_evidence, { fact: unmatched.fact, ...unmatched.evidence })
+  assert.deepEqual([matched, unmatched, card], originals)
+  const asCard = c => ({ ...c, needsReview: c.needs_review })
+  assert.equal(eligible(asCard(saved[0])), true)
+  assert.equal(eligible(asCard(saved[1])), false)
+  assert.equal(eligible({ ...asCard(saved[1]), needsReview: false }), true)
+  assert.equal(validateVisualCards([unmatched], 20, '')[0].needs_review, true)
 })
 
 test('the API schema avoids array-state expansion while application limits stay enforced', () => {
@@ -106,12 +122,17 @@ test('visual source evidence and import version survive cloud sync and backup re
   deck.generation = { kind: 'gemini', fingerprint: 'a'.repeat(64), total: deck.pages.length, completed: 0, inputVersion: 2 }
   deck.cards[0].evidence = { fact: card.fact, ...card.evidence }
   deck.cards[0].needsReview = true
+  deck.cards[1].evidence = { fact: card.fact, ...card.evidence, basis: 'text', quote: 'Unmatched extracted quote' }
+  deck.cards[1].needsReview = true
   const cloud = mergeSnapshot(workspaceSnapshot(data, 1), emptyWorkspace())
   assert.deepEqual(cloud.decks[0].cards[0].evidence, deck.cards[0].evidence)
   assert.equal(eligible(cloud.decks[0].cards[0]), false)
+  assert.equal(eligible(cloud.decks[0].cards[1]), false)
   const restored = importBackup(exportBackup(cloud))
   assert.equal(restored.decks[0].generation.inputVersion, 2)
   assert.deepEqual(restored.decks[0].cards[0].evidence, deck.cards[0].evidence)
+  assert.deepEqual(restored.decks[0].cards[1].evidence, deck.cards[1].evidence)
+  assert.equal(eligible(restored.decks[0].cards[1]), false)
   const invalid = JSON.parse(exportBackup(data))
   invalid.decks[0].generation.inputVersion = 3
   assert.throws(() => importBackup(JSON.stringify(invalid)))
