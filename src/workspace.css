@@ -41,6 +41,11 @@
 .work-main input:not([type=checkbox]),.work-main select,.work-main textarea { width: 100%; min-height: 44px; border-radius: 9px; border: 1.5px solid var(--line); color: var(--text); background: var(--surface); padding: 9px 12px; font: inherit; font-weight: 420; }
 .work-main input[type=file] { white-space: normal; }
 .work-main input::file-selector-button { border-radius: 5px; margin-right: 8px; padding: 2px 7px; background: #e6def7; color: var(--ink); cursor: pointer; }
+.page-navigation { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.page-navigation .secondary { gap: 8px; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.page-navigation .secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.work-main .page-navigation-position { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.work-main .page-navigation-position input { width: 5.5rem; text-align: center; }
 .work-main textarea { min-height: 82px; resize: vertical; }
 .work-main .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .work-main .check input { width: 20px; height: 20px; }
