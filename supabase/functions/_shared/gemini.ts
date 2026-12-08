@@ -2,12 +2,57 @@ export class GenerationError extends Error {
   status: number
   retryAfterSeconds?: number
   dailyLimit?: boolean
+  upstreamStatus?: number
+  upstreamCode?: string
   constructor(status: number, message: string, retryAfterSeconds?: number, dailyLimit?: boolean) {
     super(message)
     this.status = status
     this.retryAfterSeconds = retryAfterSeconds
     this.dailyLimit = dailyLimit
   }
+}
+
+function upstreamError(status: number, payload: unknown) {
+  const record = (value: unknown): Record<string, unknown> =>
+    value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
+  const error = record(record(payload).error)
+  const statuses = ['INVALID_ARGUMENT', 'UNAUTHENTICATED', 'PERMISSION_DENIED', 'NOT_FOUND',
+    'FAILED_PRECONDITION', 'INTERNAL', 'UNAVAILABLE', 'DEADLINE_EXCEEDED']
+  const code = typeof error.status === 'string' && statuses.includes(error.status) ? error.status : 'UNKNOWN'
+  // Inspect provider details for classification only. Never echo arbitrary messages:
+  // they can contain API keys, project identifiers, source text or request payloads.
+  const message = typeof error.message === 'string' ? error.message : ''
+  const details = Array.isArray(error.details) ? error.details : []
+  const reasons = details.map(value => record(value).reason).filter(value => typeof value === 'string')
+  let advice: string
+  if (reasons.includes('API_KEY_INVALID') || /api.?key.{0,30}(not valid|invalid|expired)/i.test(message) || status === 401) {
+    advice = 'Google rejected the API key. Check GEMINI_API_KEY in Supabase Edge Function secrets.'
+  } else if (reasons.includes('API_KEY_HTTP_REFERRER_BLOCKED') || reasons.includes('API_KEY_IP_ADDRESS_BLOCKED') ||
+    reasons.includes('API_KEY_SERVICE_BLOCKED')) {
+    advice = 'The Google API key restrictions block this server request. Check its API and application restrictions.'
+  } else if (reasons.includes('SERVICE_DISABLED')) {
+    advice = 'The Gemini API is disabled for the key\'s Google project. Enable the Generative Language API for that project.'
+  } else if (status === 404) {
+    advice = 'The configured model is unavailable at this API endpoint. Check GEMINI_MODEL uses the exact model ID and is accessible to this project.'
+  } else if (status === 400 && /schema|constraint|state space|nesting/i.test(message)) {
+    advice = 'Google rejected the response schema. Deploy the latest generate-cards function with the simplified schema.'
+  } else if (status === 400 && /max.?output.?tokens|output token/i.test(message)) {
+    advice = 'Google rejected the output-token setting. Check the configured model supports the requested response budget.'
+  } else if (status === 400 && /image|inline.?data|jpeg|mime.?type/i.test(message)) {
+    advice = 'Google rejected the page image or image-input settings. Confirm the configured model supports image input and retry the page.'
+  } else if (status === 403) {
+    advice = 'Google denied this project access. Check API key restrictions, project access, and model availability.'
+  } else if (status === 400 || status === 412) {
+    advice = 'Google rejected the request parameters or project prerequisites. Check the model configuration and deployed function version.'
+  } else if (status >= 500) {
+    advice = 'The Gemini service is temporarily unavailable. Your saved progress is intact; retry later.'
+  } else {
+    advice = 'Google rejected the request. Check the model configuration and project access.'
+  }
+  const result = new GenerationError(502, `Gemini HTTP ${status} (${code}). ${advice}`)
+  result.upstreamStatus = status
+  result.upstreamCode = code
+  return result
 }
 export type PageImage = { mimeType: 'image/jpeg'; data: string }
 export type Usage = { inputTokens: number; outputTokens: number; totalTokens: number }
@@ -64,7 +109,9 @@ export async function requestGemini(
     )
   }
   if (!response.ok) {
-    throw new GenerationError(502, 'Gemini rejected the request. Check the configured key and model.')
+    const failure = upstreamError(response.status, await response.json().catch(() => null))
+    console.warn('Gemini request rejected', { httpStatus: failure.upstreamStatus, code: failure.upstreamCode })
+    throw failure
   }
   const payload = await response.json()
   const count = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0

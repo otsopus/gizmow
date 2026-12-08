@@ -77,6 +77,7 @@ export async function handleRequest(
   } catch (err) {
     if (err instanceof GenerationError) return reply(err.status, {
       error: err.message, retryAfterSeconds: err.retryAfterSeconds, dailyLimit: err.dailyLimit,
+      upstreamStatus: err.upstreamStatus, upstreamCode: err.upstreamCode,
     })
     if (err instanceof Error && ['TimeoutError', 'AbortError'].includes(err.name)) {
       return reply(504, { error: 'The request timed out. Please retry.' })
